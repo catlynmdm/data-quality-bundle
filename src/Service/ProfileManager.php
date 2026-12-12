@@ -1,0 +1,295 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Catlyn\DataQualityBundle\Service;
+
+use Catlyn\DataQualityBundle\Field\FieldCatalog;
+use Catlyn\DataQualityBundle\Field\FieldPath;
+use Catlyn\DataQualityBundle\Model\Profile;
+use Catlyn\DataQualityBundle\Model\Rule;
+use Catlyn\DataQualityBundle\Repository\AuditLog;
+use Catlyn\DataQualityBundle\Repository\ProfileRepository;
+use Catlyn\DataQualityBundle\Repository\ScoreRepository;
+use Catlyn\DataQualityBundle\Rule\OptionField;
+use Catlyn\DataQualityBundle\Rule\RuleTypeRegistry;
+use Doctrine\DBAL\Connection;
+use Catlyn\Model\DataObject\ClassDefinition;
+use Catlyn\Tool;
+
+/**
+ * All writes to profiles and rules go through here: validation, audit log and stale marking.
+ */
+class ProfileManager
+{
+    public function __construct(
+        private readonly ProfileRepository $profiles,
+        private readonly ScoreRepository $scores,
+        private readonly RuleTypeRegistry $types,
+        private readonly FieldCatalog $catalog,
+        private readonly AuditLog $audit,
+        private readonly Connection $db,
+    ) {
+    }
+
+    public function saveProfile(array $data, ?Profile $profile = null): Profile
+    {
+        $isNew = $profile === null;
+        $profile ??= new Profile();
+        $before = $isNew ? [] : $profile->toArray();
+
+        $errors = [];
+        $name = trim((string) ($data['name'] ?? $profile->name));
+        if ($name === '') {
+            $errors['name'] = 'Give the profile a name, for example "Web shop" or "Amazon".';
+        } elseif (mb_strlen($name) > 190) {
+            $errors['name'] = 'Use a shorter name (190 characters at most).';
+        }
+
+        $classId = (string) ($data['classId'] ?? $profile->classId);
+        if ($isNew || $classId !== $profile->classId) {
+            if (!$isNew && $profile->rules) {
+                $errors['classId'] = 'The class can\'t change once rules exist. Create a new profile instead.';
+            } elseif ($classId === '' || !ClassDefinition::getById($classId)) {
+                $errors['classId'] = 'Choose the class this profile checks.';
+            }
+        }
+
+        $locales = array_key_exists('locales', $data) ? array_values(array_unique(array_map('strval', (array) $data['locales']))) : $profile->locales;
+        $unknown = array_diff($locales, Tool::getValidLanguages());
+        if ($unknown) {
+            $errors['locales'] = sprintf('These languages are not set up in the system: %s.', implode(', ', $unknown));
+        }
+
+        $pass = isset($data['passThreshold']) ? (float) $data['passThreshold'] : $profile->passThreshold;
+        if ($pass < 0 || $pass > 100) {
+            $errors['passThreshold'] = 'The passing score must be between 0 and 100.';
+        }
+        $publish = array_key_exists('publishThreshold', $data)
+            ? (($data['publishThreshold'] === null || $data['publishThreshold'] === '') ? null : (float) $data['publishThreshold'])
+            : $profile->publishThreshold;
+        if ($publish !== null && ($publish < 0 || $publish > 100)) {
+            $errors['publishThreshold'] = 'The publishing score must be between 0 and 100.';
+        }
+
+        if ($errors) {
+            throw new ValidationFailed($errors);
+        }
+
+        $profile->name = $name;
+        $profile->classId = $classId;
+        $profile->description = mb_substr(trim((string) ($data['description'] ?? $profile->description)), 0, 1000);
+        $profile->locales = $locales;
+        $profile->passThreshold = $pass;
+        $profile->publishThreshold = $publish;
+        $profile->blockPublish = (bool) ($data['blockPublish'] ?? $profile->blockPublish);
+        $profile->useFallbackLanguages = (bool) ($data['useFallbackLanguages'] ?? $profile->useFallbackLanguages);
+        $profile->active = (bool) ($data['active'] ?? $profile->active);
+
+        $this->profiles->save($profile);
+        if (!$isNew && self::scoringChanged($before, $profile->toArray())) {
+            $this->scores->markStale((int) $profile->id);
+        }
+        $this->audit->log($isNew ? 'create' : 'update', 'profile', $profile->id, $profile->id,
+            sprintf('%s profile "%s"', $isNew ? 'Created' : 'Updated', $profile->name),
+            $isNew ? $profile->toArray() : ['before' => self::withoutRules($before), 'after' => self::withoutRules($profile->toArray())]);
+
+        return $profile;
+    }
+
+    public function deleteProfile(Profile $profile): void
+    {
+        $this->profiles->delete($profile);
+        $this->audit->log('delete', 'profile', $profile->id, null, sprintf('Deleted profile "%s" with %d rules', $profile->name, count($profile->rules)), $profile->toArray());
+    }
+
+    public function duplicateProfile(Profile $source, string $name): Profile
+    {
+        return $this->db->transactional(function () use ($source, $name): Profile {
+            $copy = clone $source;
+            $copy->id = null;
+            $copy->name = $name;
+            $copy->rules = [];
+            $this->profiles->save($copy);
+            foreach ($source->rules as $rule) {
+                $r = clone $rule;
+                $r->id = null;
+                $r->profileId = (int) $copy->id;
+                $this->profiles->saveRule($r);
+                $copy->rules[] = $r;
+            }
+            $this->audit->log('create', 'profile', $copy->id, $copy->id, sprintf('Duplicated "%s" as "%s"', $source->name, $name));
+
+            return $copy;
+        });
+    }
+
+    /** Validates a rule without saving it. */
+    public function buildRule(Profile $profile, array $data, ?Rule $rule = null): Rule
+    {
+        $draft = Rule::fromArray($data, $rule ? clone $rule : new Rule());
+        $draft->profileId = (int) $profile->id;
+        $errors = [];
+
+        $type = $this->types->get($draft->type);
+        if ($type === null) {
+            $errors['type'] = 'Choose what this rule should check.';
+        }
+        if ($draft->name === '') {
+            $draft->name = $this->defaultName($profile, $draft);
+        }
+        if (mb_strlen($draft->name) > 190) {
+            $errors['name'] = 'Use a shorter name (190 characters at most).';
+        }
+
+        if ($draft->fieldPath !== '') {
+            if (!FieldPath::isValidSyntax($draft->fieldPath) || $this->catalog->get($profile->classId, $draft->fieldPath) === null) {
+                $errors['fieldPath'] = 'This field does not exist in the class. Pick it from the list.';
+            }
+        } elseif ($type && $type->requiresField()) {
+            $errors['fieldPath'] = 'Choose the field to check.';
+        }
+
+        if ($type) {
+            $draft->options = $this->cleanOptions($type->getOptionFields(), $draft->options);
+            foreach ($type->validateOptions($draft->options) as $key => $msg) {
+                $errors['options.'.$key] = $msg;
+            }
+            foreach ($type->getOptionFields() as $field) {
+                $value = (string) ($draft->options[$field->name] ?? '');
+                if ($field->type === OptionField::FIELD && $value !== '' && $this->catalog->get($profile->classId, $value) === null) {
+                    $errors['options.'.$field->name] = 'This field does not exist in the class. Pick it from the list.';
+                }
+            }
+        }
+
+        if (!is_finite($draft->weight) || $draft->weight <= 0 || $draft->weight > 1000) {
+            $errors['weight'] = 'Weight must be more than 0 and at most 1000.';
+        }
+        if (!in_array($draft->localeScope, [Rule::SCOPE_AUTO, Rule::SCOPE_EACH, Rule::SCOPE_NONE], true)) {
+            $errors['localeScope'] = 'Choose how languages are checked.';
+        }
+        if ($draft->message !== null && mb_strlen($draft->message) > 500) {
+            $errors['message'] = 'Keep the message under 500 characters.';
+        }
+
+        if ($errors) {
+            throw new ValidationFailed($errors);
+        }
+
+        return $draft;
+    }
+
+    public function saveRule(Profile $profile, array $data, ?Rule $rule = null): Rule
+    {
+        $before = $rule?->toArray();
+        $draft = $this->buildRule($profile, $data, $rule);
+        $this->profiles->saveRule($draft);
+        $this->scores->markStale((int) $profile->id);
+        $this->audit->log($rule ? 'update' : 'create', 'rule', $draft->id, $profile->id,
+            sprintf('%s rule "%s" (%s, weight %s)', $rule ? 'Updated' : 'Added', $draft->name, $draft->type, self::num($draft->weight)),
+            $rule ? ['before' => $before, 'after' => $draft->toArray()] : $draft->toArray());
+
+        return $draft;
+    }
+
+    /** @param array[] $rules */
+    public function addRules(Profile $profile, array $rules): array
+    {
+        return $this->db->transactional(function () use ($profile, $rules): array {
+            $saved = [];
+            $errors = [];
+            foreach ($rules as $i => $data) {
+                try {
+                    $saved[] = $this->buildRule($profile, $data);
+                } catch (ValidationFailed $e) {
+                    foreach ($e->errors as $k => $m) {
+                        $errors["rules.$i.$k"] = $m;
+                    }
+                }
+            }
+            if ($errors) {
+                throw new ValidationFailed($errors);
+            }
+            foreach ($saved as $rule) {
+                $this->profiles->saveRule($rule);
+            }
+            $this->scores->markStale((int) $profile->id);
+            $this->audit->log('create', 'rule', null, $profile->id, sprintf('Added %d rules to "%s"', count($saved), $profile->name));
+
+            return $saved;
+        });
+    }
+
+    public function deleteRule(Profile $profile, Rule $rule): void
+    {
+        $this->profiles->deleteRule($rule);
+        $this->scores->markStale((int) $profile->id);
+        $this->audit->log('delete', 'rule', $rule->id, $profile->id, sprintf('Deleted rule "%s"', $rule->name), $rule->toArray());
+    }
+
+    public function reorder(Profile $profile, array $ids): void
+    {
+        $this->profiles->reorderRules((int) $profile->id, array_map('intval', $ids));
+        $this->audit->log('reorder', 'rule', null, $profile->id, sprintf('Reordered rules of "%s"', $profile->name));
+    }
+
+    public function normalizeWeights(Profile $profile): void
+    {
+        $this->profiles->normalizeWeights($profile);
+        $this->scores->markStale((int) $profile->id);
+        $this->audit->log('update', 'rule', null, $profile->id, sprintf('Scaled weights of "%s" to 100%%', $profile->name));
+    }
+
+    private function defaultName(Profile $profile, Rule $rule): string
+    {
+        $type = $this->types->get($rule->type);
+        $label = $rule->fieldPath !== '' ? $this->catalog->label($profile->classId, $rule->fieldPath) : '';
+
+        return trim($label.' – '.($type?->getLabel() ?? $rule->type), ' –');
+    }
+
+    /** Keep only declared options and cast them to their declared types. */
+    private function cleanOptions(array $fields, array $options): array
+    {
+        $clean = [];
+        foreach ($fields as $field) {
+            if (!array_key_exists($field->name, $options)) {
+                continue;
+            }
+            $v = $options[$field->name];
+            $clean[$field->name] = match ($field->type) {
+                OptionField::BOOLEAN => filter_var($v, FILTER_VALIDATE_BOOL),
+                OptionField::INTEGER => ($v === '' || $v === null) ? null : (is_numeric($v) ? (int) $v : $v),
+                OptionField::NUMBER => ($v === '' || $v === null) ? null : (is_numeric($v) ? (float) $v : $v),
+                OptionField::TAGS => array_values(array_filter(array_map(static fn ($x) => trim((string) $x), is_array($v) ? $v : preg_split('/\s*[\n,]\s*/', (string) $v)), static fn ($x) => $x !== '')),
+                default => is_scalar($v) ? trim((string) $v) : '',
+            };
+        }
+
+        return $clean;
+    }
+
+    private static function scoringChanged(array $before, array $after): bool
+    {
+        foreach (['locales', 'passThreshold', 'useFallbackLanguages', 'active'] as $key) {
+            if (($before[$key] ?? null) != ($after[$key] ?? null)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static function withoutRules(array $profile): array
+    {
+        unset($profile['rules']);
+
+        return $profile;
+    }
+
+    private static function num(float $n): string
+    {
+        return rtrim(rtrim(number_format($n, 3, '.', ''), '0'), '.');
+    }
+}

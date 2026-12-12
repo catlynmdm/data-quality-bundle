@@ -1,0 +1,66 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+        public: false
+        bind:
+            $logger: '@logger'
+
+    Catlyn\DataQualityBundle\:
+        resource: '../src/'
+        exclude:
+            - '../src/CatlynDataQualityBundle.php'
+            - '../src/DependencyInjection/'
+            - '../src/Model/'
+            - '../src/Migrations/'
+            - '../src/Engine/Evaluation.php'
+            - '../src/Engine/RuleResult.php'
+            - '../src/Field/FieldPath.php'
+            - '../src/Field/ResolvedValues.php'
+            - '../src/Rule/RuleContext.php'
+            - '../src/Rule/RuleOutcome.php'
+            - '../src/Rule/OptionField.php'
+            - '../src/Rule/ValueNormalizer.php'
+            - '../src/Rule/Comparator.php'
+            - '../src/Rule/AbstractRuleType.php'
+            - '../src/Installer/Schema.php'
+            - '../src/Message/'
+            - '../src/Service/ValidationFailed.php'
+
+    Catlyn\DataQualityBundle\Controller\:
+        resource: '../src/Controller/'
+        public: true
+        tags: ['controller.service_arguments']
+
+    Catlyn\DataQualityBundle\Installer\Installer:
+        public: true
+        arguments:
+            $bundle: "@=service('kernel').getBundle('CatlynDataQualityBundle')"
+
+    Catlyn\DataQualityBundle\Service\Recalculator:
+        arguments:
+            $batchSize: '%catlyn_data_quality.batch_size%'
+
+    Catlyn\DataQualityBundle\Service\QualityGate:
+        public: true
+        arguments:
+            $enforcePublish: '%catlyn_data_quality.enforce_publish_threshold%'
+            $enforceInCli: '%catlyn_data_quality.enforce_in_cli%'
+
+    Catlyn\DataQualityBundle\EventListener\DataObjectListener:
+        arguments:
+            $mode: '%catlyn_data_quality.recalculate_on_save%'
+
+    Catlyn\DataQualityBundle\Maintenance\SnapshotTask:
+        arguments:
+            $retentionDays: '%catlyn_data_quality.snapshot_retention_days%'
+        tags:
+            - { name: catlyn.maintenance.task, type: catlyn_data_quality_snapshot }
+
+    # public for use as a Calculated Value calculator: "@catlyn_data_quality.score_calculator"
+    catlyn_data_quality.score_calculator:
+        alias: Catlyn\DataQualityBundle\Calculator\QualityScoreCalculator
+        public: true
+
+    Catlyn\DataQualityBundle\Engine\QualityEvaluator:
+        public: true

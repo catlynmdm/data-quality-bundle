@@ -1,0 +1,5 @@
+# Loaded automatically for enabled bundles. Kept under /admin so the admin firewall and session apply.
+catlyn_data_quality:
+    resource: '../../src/Controller/'
+    type: attribute
+    prefix: /admin/catlyn/data-quality
