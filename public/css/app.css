@@ -138,6 +138,8 @@ html, body.dq { margin: 0; }
 .dq-page { max-width: 1200px; margin: 0 auto; padding: 28px 24px 64px; display: flex; flex-direction: column; gap: 20px; }
 .dq--embed .dq-page { max-width: none; padding: 20px 20px 40px; }
 .dq-page--object { max-width: 900px; }
+/* a page that re-renders inside its own wrapper keeps the spacing of .dq-page */
+.dq-page__body { display: flex; flex-direction: column; gap: 20px; }
 .dq-boot, .dq-loading { display: flex; align-items: center; gap: 12px; padding: 40px 0; justify-content: center; color: var(--dq-muted); }
 .dq-spinner { width: 20px; height: 20px; border: 2px solid var(--dq-line-strong); border-top-color: var(--dq-primary); border-radius: 50%; animation: dq-spin .8s linear infinite; }
 @keyframes dq-spin { to { transform: rotate(360deg); } }
