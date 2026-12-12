@@ -143,7 +143,9 @@ final class ValueNormalizer
 
     public static function plainText(mixed $value): string
     {
-        $text = html_entity_decode(strip_tags(self::toText($value)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        // closing a paragraph or list item ends a word, an inline tag such as <b> does not
+        $html = (string) preg_replace('~</?(?:p|div|br|li|ul|ol|dl|dt|dd|h[1-6]|table|tr|td|th|blockquote|section|article|pre|hr)\b[^>]*>~i', ' ', self::toText($value));
+        $text = html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
         return trim((string) preg_replace('/\s+/u', ' ', $text));
     }
