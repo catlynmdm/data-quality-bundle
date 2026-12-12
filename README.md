@@ -70,11 +70,10 @@ Completeness tells you whether a field is filled. This bundle also checks whethe
 
 ## Install
 
-1. Add the bundle. Until it is on Packagist, add the GitHub repository first:
+1. Add the bundle:
 
    ```bash
-   composer config repositories.catlyn-data-quality vcs https://github.com/catlynmdm/data-quality-bundle
-   composer require catlyn/data-quality-bundle:dev-main
+   composer require catlyn/data-quality-bundle
    ```
 
 2. Enable it in `config/bundles.php`:

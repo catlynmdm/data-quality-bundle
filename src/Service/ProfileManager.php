@@ -156,8 +156,8 @@ class ProfileManager
                 $errors['options.'.$key] = $msg;
             }
             foreach ($type->getOptionFields() as $field) {
-                $value = (string) ($draft->options[$field->name] ?? '');
-                if ($field->type === OptionField::FIELD && $value !== '' && $this->catalog->get($profile->classId, $value) === null) {
+                $value = $draft->options[$field->name] ?? '';
+                if ($field->type === OptionField::FIELD && is_string($value) && $value !== '' && $this->catalog->get($profile->classId, $value) === null) {
                     $errors['options.'.$field->name] = 'This field does not exist in the class. Pick it from the list.';
                 }
             }

@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0 - unreleased
+## 1.0.0 - 2026-12-12
 
 - First release: quality profiles with weighted rules, 16 rule types, custom rules in PHP.
 - Scores per object and language, publish gate, overview reports, object list and CSV export.
