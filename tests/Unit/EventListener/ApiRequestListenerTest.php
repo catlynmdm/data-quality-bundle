@@ -8,6 +8,7 @@ use Catlyn\DataQualityBundle\EventListener\ApiRequestListener;
 use Catlyn\DataQualityBundle\Security\CsrfGuard;
 use Catlyn\DataQualityBundle\Security\UserContext;
 use Catlyn\DataQualityBundle\Service\ValidationFailed;
+use Catlyn\Model\User;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Symfony\Component\HttpFoundation\Request;
@@ -19,7 +20,7 @@ use Twig\Environment;
 
 final class ApiRequestListenerTest extends TestCase
 {
-    private function handle(\Throwable $e, string $route = 'catlyn_dq_api_profiles'): ExceptionEvent
+    private function handle(\Throwable $e, string $route = 'catlyn_dq_api_profiles', ?User $signedIn = null): ExceptionEvent
     {
         $request = new Request();
         $request->attributes->set('_route', $route);
@@ -27,18 +28,35 @@ final class ApiRequestListenerTest extends TestCase
 
         $twig = $this->createStub(Environment::class);
         $twig->method('render')->willReturn('error page');
-        (new ApiRequestListener($this->createStub(UserContext::class), new CsrfGuard(), $twig, new NullLogger()))->onException($event);
+        $users = $this->createStub(UserContext::class);
+        $users->method('getUser')->willReturn($signedIn);
+        (new ApiRequestListener($users, new CsrfGuard(), $twig, new NullLogger()))->onException($event);
 
         return $event;
     }
 
-    public function testFirewallExceptionsAreLeftToTheFirewall(): void
+    public function testPagesLeaveFirewallExceptionsToTheFirewall(): void
     {
         // not signed in: the firewall must be able to send the login redirect
-        self::assertNull($this->handle(new AccessDeniedException())->getResponse());
         self::assertNull($this->handle(new AccessDeniedException(), 'catlyn_dq_app')->getResponse());
-        self::assertNull($this->handle(new AuthenticationCredentialsNotFoundException())->getResponse());
-        self::assertNull($this->handle(new \RuntimeException('wrapped', 0, new AccessDeniedException()))->getResponse());
+        self::assertNull($this->handle(new AuthenticationCredentialsNotFoundException(), 'catlyn_dq_object')->getResponse());
+        self::assertNull($this->handle(new \RuntimeException('wrapped', 0, new AccessDeniedException()), 'catlyn_dq_app')->getResponse());
+    }
+
+    public function testApiAnswersWithJsonWhenNotSignedIn(): void
+    {
+        $response = $this->handle(new AccessDeniedException())->getResponse();
+
+        self::assertSame(401, $response?->getStatusCode());
+        self::assertStringContainsString('session ended', (string) $response->getContent());
+        self::assertSame(401, $this->handle(new AuthenticationCredentialsNotFoundException())->getResponse()?->getStatusCode());
+    }
+
+    public function testApiAnswersForbiddenWhenSignedIn(): void
+    {
+        $response = $this->handle(new AccessDeniedException(), 'catlyn_dq_api_profiles', new User())->getResponse();
+
+        self::assertSame(403, $response?->getStatusCode());
     }
 
     public function testOtherErrorsStillGetAnAnswer(): void
