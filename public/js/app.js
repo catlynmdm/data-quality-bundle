@@ -217,6 +217,10 @@
             return res.text().then(function (text) {
                 var data = null;
                 try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
+                // a redirect to the login form arrives as a 200 with HTML in it
+                if (res.ok && data === null && text && (res.redirected || /^\s*</.test(text))) {
+                    throw new ApiError(401, messageForStatus(401));
+                }
                 if (!res.ok) {
                     var msg = data && data.error ? data.error : messageForStatus(res.status);
                     throw new ApiError(res.status, msg, data && data.errors);
@@ -916,15 +920,17 @@
                     h('td', { class: 'dq-col-score' }, scoreCell(o.score, profile.passThreshold)),
                     h('td', { class: 'dq-num' }, o.failedRules ? String(o.failedRules) : '0',
                         o.blockingFailures ? h('span', { class: 'dq-tag dq-tag--danger', title: 'Blocking rules failing' }, icon('lock'), String(o.blockingFailures)) : null),
-                    opts.compact ? null : h('td', null, statusChips(o)),
+                    opts.compact ? null : h('td', null, statusChips(o, profile.passThreshold)),
                     h('td', { class: 'dq-nowrap' }, fmtDate(o.calculatedAt)));
             })));
         return h('div', { class: 'dq-tablewrap' }, table);
     }
 
-    function statusChips(o) {
+    function statusChips(o, threshold) {
+        var blockedOnly = !o.passed && o.blockingFailures && o.score >= threshold;
         return h('div', { class: 'dq-chips' },
-            o.passed ? h('span', { class: 'dq-badge dq-badge--good' }, icon('check'), 'Passes') : h('span', { class: 'dq-badge dq-badge--bad' }, icon('x'), 'Below target'),
+            o.passed ? h('span', { class: 'dq-badge dq-badge--good' }, icon('check'), 'Passes')
+                : h('span', { class: 'dq-badge dq-badge--bad' }, icon(blockedOnly ? 'lock' : 'x'), blockedOnly ? 'Blocking rule fails' : 'Below target'),
             o.stale ? h('span', { class: 'dq-badge dq-badge--warn', title: 'Rules changed after this score was calculated' }, icon('refresh'), 'Outdated') : null);
     }
 
@@ -1267,7 +1273,7 @@
     }
 
     function renderProfile(ctx, profile, m, fields) {
-        var container = h('div');
+        var container = h('div', { class: 'dq-page__body' });
         var state = { profile: profile };
 
         function refresh(p) {
@@ -2109,7 +2115,7 @@
                         h('td', { class: 'dq-col-score' }, scoreCell(o.score, profile.passThreshold)),
                         h('td', { class: 'dq-num' }, String(o.failedRules),
                             o.blockingFailures ? h('span', { class: 'dq-tag dq-tag--danger', title: 'Blocking rules failing' }, icon('lock'), String(o.blockingFailures)) : null),
-                        h('td', null, statusChips(o)),
+                        h('td', null, statusChips(o, profile.passThreshold)),
                         h('td', { class: 'dq-nowrap', title: fmtDateTime(o.calculatedAt) }, fmtDate(o.calculatedAt)),
                         h('td', { class: 'dq-col-actions' }, h('button', { type: 'button', class: 'dq-btn dq-btn--sm', onclick: function () { openObjectDrawer(o.id, profile.id); } }, 'Details')));
                 })));
@@ -2194,7 +2200,10 @@
                         h('h3', { text: ev.profileName }),
                         h('p', null, ev.passed
                             ? h('span', { class: 'dq-badge dq-badge--good' }, icon('check'), 'Meets the target of ' + fmtScore(ev.passThreshold))
-                            : h('span', { class: 'dq-badge dq-badge--bad' }, icon('x'), 'Below the target of ' + fmtScore(ev.passThreshold))),
+                            : (ev.score >= ev.passThreshold && ev.blockingFailures
+                                // the score is high enough; what stops it from passing is a blocking rule
+                                ? h('span', { class: 'dq-badge dq-badge--bad' }, icon('lock'), ev.blockingFailures === 1 ? 'A blocking rule fails' : ev.blockingFailures + ' blocking rules fail')
+                                : h('span', { class: 'dq-badge dq-badge--bad' }, icon('x'), 'Below the target of ' + fmtScore(ev.passThreshold)))),
                         locales.length ? h('p', { class: 'dq-localescores' }, locales.map(function (l) {
                             var b = band(ev.localeScores[l], ev.passThreshold);
                             return h('span', { class: 'dq-tag dq-band--' + b.key, title: b.label }, l.toUpperCase() + ' ' + fmtScore(ev.localeScores[l]));

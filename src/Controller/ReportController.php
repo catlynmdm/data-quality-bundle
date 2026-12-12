@@ -16,6 +16,7 @@ use Catlyn\DataQualityBundle\Service\Recalculator;
 use Catlyn\DataQualityBundle\Service\ValidationFailed;
 use Catlyn\Model\DataObject\Concrete;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -126,7 +127,7 @@ class ReportController extends AbstractController
         });
         $name = sprintf('data-quality-%s-%s.csv', preg_replace('/[^a-z0-9]+/', '-', strtolower($profile->name)) ?: 'profile', date('Y-m-d'));
         $response->headers->set('Content-Type', 'text/csv; charset=UTF-8');
-        $response->headers->set('Content-Disposition', ResponseHeaderBag::makeDisposition(ResponseHeaderBag::DISPOSITION_ATTACHMENT, $name));
+        $response->headers->set('Content-Disposition', HeaderUtils::makeDisposition(ResponseHeaderBag::DISPOSITION_ATTACHMENT, $name));
 
         return $response;
     }
@@ -137,7 +138,7 @@ class ReportController extends AbstractController
         $ids = array_filter(array_map('intval', explode(',', (string) $request->query->get('profiles', ''))));
         $json = json_encode($this->transfer->export($ids ?: null), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
         $response = new Response($json, 200, ['Content-Type' => 'application/json']);
-        $response->headers->set('Content-Disposition', ResponseHeaderBag::makeDisposition(ResponseHeaderBag::DISPOSITION_ATTACHMENT, 'data-quality-config-'.date('Y-m-d').'.json'));
+        $response->headers->set('Content-Disposition', HeaderUtils::makeDisposition(ResponseHeaderBag::DISPOSITION_ATTACHMENT, 'data-quality-config-'.date('Y-m-d').'.json'));
 
         return $response;
     }

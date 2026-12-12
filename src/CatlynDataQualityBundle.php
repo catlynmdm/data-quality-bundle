@@ -16,7 +16,7 @@ final class CatlynDataQualityBundle extends AbstractCatlynBundle implements Catl
     use BundleAdminClassicTrait;
     use PackageVersionTrait;
 
-    public const ASSET_VERSION = '1.0.1';
+    public const ASSET_VERSION = '1.0.2';
 
     public static function assetVersion(): string
     {

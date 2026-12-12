@@ -30,7 +30,8 @@ final class RecalculateCommand extends Command
     protected function configure(): void
     {
         $this
-            ->addOption('profile', 'p', InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Profile ID(s). Default: all active profiles')
+            // not "--profile": the console application already owns that option
+            ->addOption('profile-id', 'p', InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Profile ID(s). Default: all active profiles')
             ->addOption('class', 'c', InputOption::VALUE_REQUIRED, 'Only profiles of this class (ID or name)')
             ->addOption('object', 'o', InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Only these object IDs')
             ->addOption('only-stale', null, InputOption::VALUE_NONE, 'Only objects without a score or with a stale score')
@@ -110,7 +111,7 @@ HELP);
     /** @return Profile[]|null */
     private function selectProfiles(InputInterface $input, SymfonyStyle $io): ?array
     {
-        $ids = array_map('intval', (array) $input->getOption('profile'));
+        $ids = array_map('intval', (array) $input->getOption('profile-id'));
         $classOpt = (string) $input->getOption('class');
         $classId = null;
         if ($classOpt !== '') {

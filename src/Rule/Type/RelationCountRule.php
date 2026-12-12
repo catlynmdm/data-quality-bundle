@@ -53,6 +53,23 @@ final class RelationCountRule extends AbstractRuleType
         ];
     }
 
+    public function validateOptions(array $options): array
+    {
+        $errors = parent::validateOptions($options);
+        $min = $options['min'] ?? null;
+        $max = $options['max'] ?? null;
+        foreach (['min' => $min, 'max' => $max] as $key => $value) {
+            if (!isset($errors[$key]) && is_numeric($value) && (int) $value < 0) {
+                $errors[$key] = 'A count can\'t be negative.';
+            }
+        }
+        if (!$errors && is_numeric($min) && is_numeric($max) && (int) $min > (int) $max) {
+            $errors['max'] = 'Maximum must be greater than or equal to minimum.';
+        }
+
+        return $errors;
+    }
+
     public function skipsEmptyValues(): bool
     {
         return false;

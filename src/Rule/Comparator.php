@@ -34,9 +34,15 @@ final class Comparator
                 return !ValueNormalizer::isEmpty($actual);
             case 'in':
             case 'not_in':
-                $list = self::list($expected);
-                $values = array_map([self::class, 'normalize'], ValueNormalizer::items(ValueNormalizer::scalar($actual)));
-                $hit = $values !== [] && array_intersect($values, $list) !== [];
+                $hit = false;
+                foreach (ValueNormalizer::items(ValueNormalizer::scalar($actual)) as $item) {
+                    foreach (self::list($expected) as $candidate) {
+                        if (self::same($item, $candidate)) {
+                            $hit = true;
+                            break 2;
+                        }
+                    }
+                }
 
                 return $operator === 'in' ? $hit : !$hit;
             case 'contains':
@@ -44,9 +50,13 @@ final class Comparator
             case 'equals':
             case 'not_equals':
                 $a = ValueNormalizer::scalar($actual);
-                $equal = is_array($a)
-                    ? in_array(self::normalize($expected), array_map([self::class, 'normalize'], $a), true)
-                    : self::normalize($a) === self::normalize($expected);
+                $equal = false;
+                foreach (is_array($a) ? $a : [$a] as $item) {
+                    if (self::same($item, $expected)) {
+                        $equal = true;
+                        break;
+                    }
+                }
 
                 return $operator === 'equals' ? $equal : !$equal;
             case 'gt':
@@ -84,6 +94,22 @@ final class Comparator
         }
 
         return null;
+    }
+
+    /**
+     * Text compares without case. Plain decimal numbers compare by value, so a price of 10 equals
+     * "10", "10.0" and "10.00". Codes with leading zeros ("007") stay text.
+     */
+    private static function same(mixed $actual, mixed $expected): bool
+    {
+        $a = self::normalize($actual);
+        $b = self::normalize($expected);
+        if ($a === $b) {
+            return true;
+        }
+        $decimal = '/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/';
+
+        return preg_match($decimal, $a) && preg_match($decimal, $b) && (float) $a === (float) $b;
     }
 
     public static function normalize(mixed $value): string

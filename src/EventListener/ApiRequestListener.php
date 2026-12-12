@@ -15,6 +15,8 @@ use Symfony\Component\HttpKernel\Event\ControllerEvent;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\KernelEvents;
+use Symfony\Component\Security\Core\Exception\AccessDeniedException;
+use Symfony\Component\Security\Core\Exception\AuthenticationException;
 use Twig\Environment;
 
 /**
@@ -51,6 +53,20 @@ final class ApiRequestListener
             return;
         }
         $e = $event->getThrowable();
+
+        // Pages: the firewall turns these into the login redirect, so leave them alone.
+        // API calls: the app can't follow a redirect to a login form, so it gets a plain JSON answer.
+        for ($inner = $e; $inner !== null; $inner = $inner->getPrevious()) {
+            if ($inner instanceof AccessDeniedException || $inner instanceof AuthenticationException) {
+                if (str_starts_with($route, 'catlyn_dq_api_')) {
+                    $event->setResponse($this->user->getUser() === null
+                        ? new JsonResponse(['error' => 'Your session ended. Log in again and reload this page.'], 401)
+                        : new JsonResponse(['error' => 'You don\'t have permission to do this.'], 403));
+                }
+
+                return;
+            }
+        }
 
         if ($e instanceof ValidationFailed) {
             $status = 422;

@@ -261,7 +261,7 @@ catlyn_data_quality:
 ```bash
 # all active profiles, or narrow it down
 bin/console catlyn:data-quality:recalculate
-bin/console catlyn:data-quality:recalculate --profile=1 --only-stale
+bin/console catlyn:data-quality:recalculate --profile-id=1 --only-stale
 bin/console catlyn:data-quality:recalculate --class=Product --async
 bin/console catlyn:data-quality:recalculate --object=123 --object=456
 
