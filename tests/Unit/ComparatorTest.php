@@ -22,4 +22,21 @@ final class ComparatorTest extends TestCase
         self::assertFalse(Comparator::matches('abc', 'gt', 9));
         self::assertTrue(Comparator::matches('2026-05-01', 'lt', '2026-06-01'));
     }
+
+    public function testNumbersCompareByValue(): void
+    {
+        // decimal fields come back as "1099.00"; rules are written as 1099
+        self::assertTrue(Comparator::matches('1099.00', 'equals', '1099'));
+        self::assertTrue(Comparator::matches(1099.0, 'equals', '1099.00'));
+        self::assertTrue(Comparator::matches('19', 'in', '7, 19.0'));
+        self::assertFalse(Comparator::matches('1099.00', 'not_equals', '1099'));
+        self::assertFalse(Comparator::matches('1099.01', 'equals', '1099'));
+        self::assertTrue(Comparator::matches(['S', 'M'], 'equals', 'm'));
+    }
+
+    public function testCodesWithLeadingZerosStayText(): void
+    {
+        self::assertFalse(Comparator::matches('007', 'equals', '7'));
+        self::assertTrue(Comparator::matches('007', 'not_in', '7, 70'));
+    }
 }
