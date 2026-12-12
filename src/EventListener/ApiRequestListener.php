@@ -15,6 +15,8 @@ use Symfony\Component\HttpKernel\Event\ControllerEvent;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\KernelEvents;
+use Symfony\Component\Security\Core\Exception\AccessDeniedException;
+use Symfony\Component\Security\Core\Exception\AuthenticationException;
 use Twig\Environment;
 
 /**
@@ -51,6 +53,13 @@ final class ApiRequestListener
             return;
         }
         $e = $event->getThrowable();
+
+        // the firewall turns these into the login redirect (or its own 403); answering here would hide that
+        for ($inner = $e; $inner !== null; $inner = $inner->getPrevious()) {
+            if ($inner instanceof AccessDeniedException || $inner instanceof AuthenticationException) {
+                return;
+            }
+        }
 
         if ($e instanceof ValidationFailed) {
             $status = 422;
