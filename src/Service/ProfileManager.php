@@ -39,14 +39,14 @@ class ProfileManager
         $before = $isNew ? [] : $profile->toArray();
 
         $errors = [];
-        $name = trim((string) ($data['name'] ?? $profile->name));
+        $name = trim(self::text($data['name'] ?? $profile->name));
         if ($name === '') {
             $errors['name'] = 'Give the profile a name, for example "Web shop" or "Amazon".';
         } elseif (mb_strlen($name) > 190) {
             $errors['name'] = 'Use a shorter name (190 characters at most).';
         }
 
-        $classId = (string) ($data['classId'] ?? $profile->classId);
+        $classId = self::text($data['classId'] ?? $profile->classId);
         if ($isNew || $classId !== $profile->classId) {
             if (!$isNew && $profile->rules) {
                 $errors['classId'] = 'The class can\'t change once rules exist. Create a new profile instead.';
@@ -55,21 +55,33 @@ class ProfileManager
             }
         }
 
-        $locales = array_key_exists('locales', $data) ? array_values(array_unique(array_map('strval', (array) $data['locales']))) : $profile->locales;
+        // export and import match profiles by class and name, so two with the same name would overwrite each other
+        if (!isset($errors['name']) && !isset($errors['classId']) && $this->nameTaken($classId, $name, $profile->id)) {
+            $errors['name'] = 'Another profile of this class already has this name. Choose a different one.';
+        }
+
+        $locales = array_key_exists('locales', $data)
+            ? array_values(array_unique(array_map(static fn ($l) => self::text($l), (array) $data['locales'])))
+            : $profile->locales;
         $unknown = array_diff($locales, Tool::getValidLanguages());
         if ($unknown) {
             $errors['locales'] = sprintf('These languages are not set up in the system: %s.', implode(', ', $unknown));
         }
 
-        $pass = isset($data['passThreshold']) ? (float) $data['passThreshold'] : $profile->passThreshold;
-        if ($pass < 0 || $pass > 100) {
-            $errors['passThreshold'] = 'The passing score must be between 0 and 100.';
+        $pass = $profile->passThreshold;
+        if (isset($data['passThreshold'])) {
+            $pass = is_numeric($data['passThreshold']) ? (float) $data['passThreshold'] : \NAN;
         }
-        $publish = array_key_exists('publishThreshold', $data)
-            ? (($data['publishThreshold'] === null || $data['publishThreshold'] === '') ? null : (float) $data['publishThreshold'])
-            : $profile->publishThreshold;
-        if ($publish !== null && ($publish < 0 || $publish > 100)) {
-            $errors['publishThreshold'] = 'The publishing score must be between 0 and 100.';
+        if (!($pass >= 0 && $pass <= 100)) {
+            $errors['passThreshold'] = 'The passing score must be a number between 0 and 100.';
+        }
+        $publish = $profile->publishThreshold;
+        if (array_key_exists('publishThreshold', $data)) {
+            $raw = $data['publishThreshold'];
+            $publish = ($raw === null || $raw === '') ? null : (is_numeric($raw) ? (float) $raw : \NAN);
+        }
+        if ($publish !== null && !($publish >= 0 && $publish <= 100)) {
+            $errors['publishThreshold'] = 'The publishing score must be a number between 0 and 100.';
         }
 
         if ($errors) {
@@ -78,7 +90,7 @@ class ProfileManager
 
         $profile->name = $name;
         $profile->classId = $classId;
-        $profile->description = mb_substr(trim((string) ($data['description'] ?? $profile->description)), 0, 1000);
+        $profile->description = mb_substr(trim(self::text($data['description'] ?? $profile->description)), 0, 1000);
         $profile->locales = $locales;
         $profile->passThreshold = $pass;
         $profile->publishThreshold = $publish;
@@ -105,6 +117,10 @@ class ProfileManager
 
     public function duplicateProfile(Profile $source, string $name): Profile
     {
+        if ($this->nameTaken($source->classId, $name, null)) {
+            throw new ValidationFailed(['name' => 'Another profile of this class already has this name. Choose a different one.']);
+        }
+
         return $this->db->transactional(function () use ($source, $name): Profile {
             $copy = clone $source;
             $copy->id = null;
@@ -169,6 +185,10 @@ class ProfileManager
         if (!in_array($draft->localeScope, [Rule::SCOPE_AUTO, Rule::SCOPE_EACH, Rule::SCOPE_NONE], true)) {
             $errors['localeScope'] = 'Choose how languages are checked.';
         }
+        $unknown = array_diff($draft->locales, Tool::getValidLanguages());
+        if ($unknown) {
+            $errors['locales'] = sprintf('These languages are not set up in the system: %s.', implode(', ', $unknown));
+        }
         if ($draft->message !== null && mb_strlen($draft->message) > 500) {
             $errors['message'] = 'Keep the message under 500 characters.';
         }
@@ -200,6 +220,10 @@ class ProfileManager
             $saved = [];
             $errors = [];
             foreach ($rules as $i => $data) {
+                if (!is_array($data)) {
+                    $errors["rules.$i"] = 'This rule is not readable. Each rule must be an object with a type and a field.';
+                    continue;
+                }
                 try {
                     $saved[] = $this->buildRule($profile, $data);
                 } catch (ValidationFailed $e) {
@@ -268,6 +292,22 @@ class ProfileManager
         }
 
         return $clean;
+    }
+
+    private function nameTaken(string $classId, string $name, ?int $exceptId): bool
+    {
+        foreach ($this->profiles->findAll() as $other) {
+            if ($other->id !== $exceptId && $other->classId === $classId && mb_strtolower($other->name) === mb_strtolower($name)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static function text(mixed $value): string
+    {
+        return is_scalar($value) ? (string) $value : '';
     }
 
     private static function scoringChanged(array $before, array $after): bool

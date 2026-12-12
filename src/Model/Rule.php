@@ -72,21 +72,32 @@ final class Rule
     public static function fromArray(array $data, ?self $into = null): self
     {
         $r = $into ?? new self();
-        $r->name = trim((string) ($data['name'] ?? $r->name));
-        $r->fieldPath = trim((string) ($data['fieldPath'] ?? $r->fieldPath));
-        $r->type = (string) ($data['type'] ?? $r->type);
+        $r->name = trim(self::text($data['name'] ?? $r->name));
+        $r->fieldPath = trim(self::text($data['fieldPath'] ?? $r->fieldPath));
+        $r->type = self::text($data['type'] ?? $r->type);
         $r->options = is_array($data['options'] ?? null) ? $data['options'] : $r->options;
-        $r->weight = isset($data['weight']) ? (float) $data['weight'] : $r->weight;
+        if (isset($data['weight'])) {
+            // NAN is rejected by the weight check, so "abc" or [5] never turn into a silent 0 or 1
+            $r->weight = is_numeric($data['weight']) ? (float) $data['weight'] : \NAN;
+        }
         $r->blocking = isset($data['blocking']) ? (bool) $data['blocking'] : $r->blocking;
-        $r->localeScope = (string) ($data['localeScope'] ?? $r->localeScope);
-        $r->locales = is_array($data['locales'] ?? null) ? array_values(array_map('strval', $data['locales'])) : $r->locales;
+        $r->localeScope = self::text($data['localeScope'] ?? $r->localeScope);
+        $r->locales = is_array($data['locales'] ?? null)
+            ? array_values(array_unique(array_map(static fn ($l) => self::text($l), $data['locales'])))
+            : $r->locales;
         if (array_key_exists('message', $data)) {
-            $msg = trim((string) $data['message']);
+            $msg = trim(self::text($data['message']));
             $r->message = $msg !== '' ? $msg : null;
         }
         $r->active = isset($data['active']) ? (bool) $data['active'] : $r->active;
 
         return $r;
+    }
+
+    /** Anything that is not a plain value (an array, an object) counts as empty. */
+    private static function text(mixed $value): string
+    {
+        return is_scalar($value) ? (string) $value : '';
     }
 
     public function toArray(): array

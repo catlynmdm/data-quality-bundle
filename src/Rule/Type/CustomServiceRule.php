@@ -54,6 +54,10 @@ final class CustomServiceRule extends AbstractRuleType
     public function validateOptions(array $options): array
     {
         $errors = parent::validateOptions($options);
+        $service = (string) ($options['service'] ?? '');
+        if ($service !== '' && $this->registry->get($service) === null) {
+            $errors['service'] = sprintf('The check "%s" is not installed here. Pick one from the list.', $service);
+        }
         $params = trim((string) ($options['params'] ?? ''));
         if ($params !== '') {
             json_decode($params, true);

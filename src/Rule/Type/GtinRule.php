@@ -39,6 +39,18 @@ final class GtinRule extends AbstractRuleType
         ];
     }
 
+    public function validateOptions(array $options): array
+    {
+        $errors = parent::validateOptions($options);
+        foreach ((array) ($options['lengths'] ?? []) as $length) {
+            if (!is_scalar($length) || !ctype_digit((string) $length) || (int) $length < 1) {
+                $errors['lengths'] = 'Accepted lengths must be whole numbers, for example 8, 12, 13 and 14.';
+            }
+        }
+
+        return $errors;
+    }
+
     public function evaluate(mixed $value, array $options, RuleContext $context): RuleOutcome
     {
         $lengths = array_map('intval', (array) ($options['lengths'] ?? [8, 12, 13, 14])) ?: [8, 12, 13, 14];
