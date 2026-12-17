@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Catlyn\DataQualityBundle\Service;
 
+use Catlyn\DataQualityBundle\I18n\Texts;
 use Catlyn\DataQualityBundle\Model\Profile;
 use Catlyn\DataQualityBundle\Repository\ProfileRepository;
 use Doctrine\DBAL\Connection;
@@ -50,7 +51,7 @@ class ConfigTransfer
     public function import(array $payload): array
     {
         if (($payload['format'] ?? null) !== self::FORMAT || !is_array($payload['profiles'] ?? null)) {
-            throw new ValidationFailed(['file' => 'This file is not a Data Quality export. Export it again from the source system.']);
+            throw new ValidationFailed(['file' => Texts::t('This file is not a Data Quality export. Export it again from the source system.')]);
         }
 
         return $this->db->transactional(function () use ($payload): array {
@@ -60,7 +61,7 @@ class ConfigTransfer
                 $class = isset($data['className']) ? ClassDefinition::getByName((string) $data['className']) : null;
                 $class ??= isset($data['classId']) ? ClassDefinition::getById((string) $data['classId']) : null;
                 if (!$class) {
-                    throw new ValidationFailed(["profiles.$i" => sprintf('Class "%s" does not exist here. Create it first, then import again.', $data['className'] ?? $data['classId'] ?? '?')]);
+                    throw new ValidationFailed(["profiles.$i" => Texts::t('Class "{class}" does not exist here. Create it first, then import again.', ['{class}' => $data['className'] ?? $data['classId'] ?? '?'])]);
                 }
                 $data['classId'] = $class->getId();
                 $existing = $this->findByName((string) $class->getId(), (string) ($data['name'] ?? ''));

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Catlyn\DataQualityBundle\Field;
 
+use Catlyn\DataQualityBundle\I18n\Texts;
 use Catlyn\Model\DataObject\ClassDefinition;
 use Catlyn\Model\DataObject\ClassDefinition\Data;
 use Catlyn\Model\DataObject\Classificationstore;
@@ -25,20 +26,26 @@ class FieldCatalog
     /** @return array<string,array> keyed by path */
     public function forClass(string $classId): array
     {
-        if (isset($this->cache[$classId])) {
-            return $this->cache[$classId];
+        // names are in the interface language, so a worker serving several languages keeps one list each
+        $key = $classId.'|'.Texts::language();
+        if (isset($this->cache[$key])) {
+            return $this->cache[$key];
         }
         $class = ClassDefinition::getById($classId);
         if (!$class) {
-            return $this->cache[$classId] = [];
+            return $this->cache[$key] = [];
         }
 
         $entries = [];
         foreach ($class->getFieldDefinitions() as $name => $def) {
             $this->collect($entries, $def, (string) $name, $class->getName() ?? $classId);
         }
+        foreach ($entries as $path => $entry) {
+            $entries[$path]['label'] = Texts::label((string) $entry['label']);
+            $entries[$path]['group'] = implode(' › ', array_map(Texts::label(...), explode(' › ', (string) $entry['group'])));
+        }
 
-        return $this->cache[$classId] = $entries;
+        return $this->cache[$key] = $entries;
     }
 
     public function get(string $classId, string $path): ?array

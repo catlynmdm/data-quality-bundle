@@ -8,6 +8,7 @@ use Catlyn\DataQualityBundle\Field\FieldCatalog;
 use Catlyn\DataQualityBundle\Field\FieldPath;
 use Catlyn\DataQualityBundle\Field\FieldValueResolver;
 use Catlyn\DataQualityBundle\Field\ResolvedValues;
+use Catlyn\DataQualityBundle\I18n\Texts;
 use Catlyn\DataQualityBundle\Model\Profile;
 use Catlyn\DataQualityBundle\Model\Rule;
 use Catlyn\DataQualityBundle\Rule\RuleContext;
@@ -128,11 +129,11 @@ class QualityEvaluator
         $type = $this->types->get($rule->type);
         if ($type === null) {
             return new RuleResult($rule, RuleResult::ERROR, 0.0, [], [[
-                'locale' => null, 'message' => sprintf('Rule type "%s" is not installed. This rule is skipped.', $rule->type),
+                'locale' => null, 'message' => Texts::t('Rule type "{type}" is not installed. This rule is skipped.', ['{type}' => $rule->type]),
             ]]);
         }
         if ($rule->fieldPath === '' && $type->requiresField()) {
-            return new RuleResult($rule, RuleResult::ERROR, 0.0, [], [['locale' => null, 'message' => 'This rule has no field. It is skipped.']]);
+            return new RuleResult($rule, RuleResult::ERROR, 0.0, [], [['locale' => null, 'message' => Texts::t('This rule has no field. It is skipped.')]]);
         }
 
         $label = $rule->fieldPath !== '' ? $this->catalog->label((string) $object->getClassId(), $rule->fieldPath) : $rule->name;
@@ -150,7 +151,7 @@ class QualityEvaluator
                 ]);
 
                 return new RuleResult($rule, RuleResult::ERROR, 0.0, [], [[
-                    'locale' => $locale, 'message' => 'This rule could not run and is skipped: '.mb_substr($e->getMessage(), 0, 300),
+                    'locale' => $locale, 'message' => Texts::t('This rule could not run and is skipped: {error}', ['{error}' => mb_substr($e->getMessage(), 0, 300)]),
                 ]]);
             }
             if (!$outcome->applicable) {
@@ -205,7 +206,7 @@ class QualityEvaluator
             $outcome = $type->evaluate($value, $rule->options, $context);
             $ratios[] = $outcome->ratio;
             if ($message === null && $outcome->message !== null && $outcome->ratio < 1.0) {
-                $message = sprintf('Item %d: %s', $i + 1, $outcome->message);
+                $message = Texts::t('Item {number}: {message}', ['{number}' => $i + 1, '{message}' => $outcome->message]);
             }
         }
         if ($ratios === []) {

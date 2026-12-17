@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Catlyn\DataQualityBundle\Rule\Type;
 
+use Catlyn\DataQualityBundle\I18n\Texts;
 use Catlyn\DataQualityBundle\Rule\AbstractRuleType;
 use Catlyn\DataQualityBundle\Rule\ObjectRuleRegistry;
 use Catlyn\DataQualityBundle\Rule\OptionField;
@@ -56,13 +57,13 @@ final class CustomServiceRule extends AbstractRuleType
         $errors = parent::validateOptions($options);
         $service = (string) ($options['service'] ?? '');
         if ($service !== '' && $this->registry->get($service) === null) {
-            $errors['service'] = sprintf('The check "%s" is not installed here. Pick one from the list.', $service);
+            $errors['service'] = Texts::t('The check "{check}" is not installed here. Pick one from the list.', ['{check}' => $service]);
         }
         $params = trim((string) ($options['params'] ?? ''));
         if ($params !== '') {
             json_decode($params, true);
             if (json_last_error() !== JSON_ERROR_NONE) {
-                $errors['params'] = 'Settings must be valid JSON, for example {"minStock": 5}.';
+                $errors['params'] = Texts::t('Settings must be valid JSON, for example {"minStock": 5}.');
             }
         }
 
@@ -83,7 +84,7 @@ final class CustomServiceRule extends AbstractRuleType
     {
         $service = $this->registry->get((string) ($options['service'] ?? ''));
         if ($service === null) {
-            return RuleOutcome::fail(sprintf('The custom check "%s" is not installed. Ask an administrator to fix this rule.', (string) ($options['service'] ?? '')));
+            return RuleOutcome::fail(Texts::t('The custom check "{check}" is not installed. Ask an administrator to fix this rule.', ['{check}' => (string) ($options['service'] ?? '')]));
         }
         $params = json_decode(trim((string) ($options['params'] ?? '')) ?: '{}', true);
 

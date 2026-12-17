@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Catlyn\DataQualityBundle\Rule;
 
+use Catlyn\DataQualityBundle\I18n\Texts;
+
 abstract class AbstractRuleType implements RuleTypeInterface
 {
     public function getOptionFields(): array
@@ -18,17 +20,17 @@ abstract class AbstractRuleType implements RuleTypeInterface
             $value = $options[$field->name] ?? null;
             $missing = $value === null || $value === '' || $value === [];
             if ($field->required && $missing && !$this->isHidden($field, $options)) {
-                $errors[$field->name] = sprintf('%s is required.', $field->label);
+                $errors[$field->name] = Texts::t('{label} is required.', ['{label}' => Texts::t($field->label)]);
                 continue;
             }
             if ($missing) {
                 continue;
             }
             if (in_array($field->type, [OptionField::NUMBER, OptionField::INTEGER], true) && !is_numeric($value)) {
-                $errors[$field->name] = sprintf('%s must be a number.', $field->label);
+                $errors[$field->name] = Texts::t('{label} must be a number.', ['{label}' => Texts::t($field->label)]);
             }
             if ($field->type === OptionField::SELECT && $field->choices && !array_key_exists((string) $value, $field->choices)) {
-                $errors[$field->name] = sprintf('Pick one of the listed values for %s.', $field->label);
+                $errors[$field->name] = Texts::t('Pick one of the listed values for {label}.', ['{label}' => Texts::t($field->label)]);
             }
         }
 
@@ -47,7 +49,8 @@ abstract class AbstractRuleType implements RuleTypeInterface
 
     protected function message(RuleContext $context, string $default, array $params = []): string
     {
-        $template = $context->rule->message ?: $default;
+        // a message typed by the user stays as typed; the built-in default is translated
+        $template = $context->rule->message ?: Texts::t($default);
         $params = ['{field}' => $context->label()] + $params;
 
         return strtr($template, array_map(static fn ($v) => is_scalar($v) ? (string) $v : '', $params));

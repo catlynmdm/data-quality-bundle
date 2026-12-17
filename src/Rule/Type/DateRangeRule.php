@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Catlyn\DataQualityBundle\Rule\Type;
 
+use Catlyn\DataQualityBundle\I18n\Texts;
 use Catlyn\DataQualityBundle\Rule\AbstractRuleType;
 use Catlyn\DataQualityBundle\Rule\OptionField;
 use Catlyn\DataQualityBundle\Rule\RuleContext;
@@ -46,11 +47,11 @@ final class DateRangeRule extends AbstractRuleType
         $min = trim((string) ($options['min'] ?? ''));
         $max = trim((string) ($options['max'] ?? ''));
         if ($min === '' && $max === '') {
-            $errors['min'] = 'Set an earliest date, a latest date or both.';
+            $errors['min'] = Texts::t('Set an earliest date, a latest date or both.');
         }
         foreach (['min' => $min, 'max' => $max] as $key => $raw) {
             if ($raw !== '' && self::resolve($raw) === null) {
-                $errors[$key] = sprintf('"%s" is not a date we understand. Use 2027-01-31 or a phrase like "-1 year".', $raw);
+                $errors[$key] = Texts::t('"{value}" is not a date we understand. Use 2027-01-31 or a phrase like "-1 year".', ['{value}' => $raw]);
             }
         }
 

@@ -64,3 +64,7 @@ services:
 
     Catlyn\DataQualityBundle\Engine\QualityEvaluator:
         public: true
+
+    # public so the bundle can register it for Texts::t() on boot
+    Catlyn\DataQualityBundle\I18n\Texts:
+        public: true

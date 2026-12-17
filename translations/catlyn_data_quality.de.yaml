@@ -1,0 +1,278 @@
+# German texts of the Data Quality bundle. Keys are the English texts; keep every {placeholder}.
+'"{value}" is not a date we understand. Use 2027-01-31 or a phrase like "-1 year".': '„{value}“ ist kein verständliches Datum. Verwenden Sie 2027-01-31 oder einen Ausdruck wie „-1 year“.'
+'(+{count} more)': '(+{count} weitere)'
+(space): (Leerzeichen)
+'A 60-word text with a minimum of 100 words scores 60% of this rule.': 'Ein Text mit 60 Wörtern bei einem Minimum von 100 Wörtern erhält 60 % dieser Regel.'
+"A count can't be negative.": 'Eine Anzahl kann nicht negativ sein.'
+'A date or a relative value like "today" or "-1 year".': 'Ein Datum oder ein relativer Wert wie „today“ oder „-1 year“.'
+'Accepted lengths': 'Zulässige Längen'
+'Accepted lengths must be whole numbers, for example 8, 12, 13 and 14.': 'Zulässige Längen müssen ganze Zahlen sein, zum Beispiel 8, 12, 13 und 14.'
+Advanced: Erweitert
+'Allow spaces': 'Leerzeichen erlauben'
+'Allowed file types': 'Zulässige Dateitypen'
+'Allowed values (enum)': 'Zulässige Werte (Enum)'
+Alphanumeric: Alphanumerisch
+'Also allow these characters': 'Auch diese Zeichen erlauben'
+'Alt text required (asset metadata "alt")': 'Alt-Text erforderlich (Asset-Metadaten „alt“)'
+'Another profile of this class already has this name. Choose a different one.': 'Ein anderes Profil dieser Klasse hat bereits diesen Namen. Wählen Sie einen anderen.'
+Any: Beliebig
+'Any language (ä, é, ß, …)': 'Jede Sprache (ä, é, ß, …)'
+'Anything linked': 'Alles Verknüpfte'
+'Applies only when another field matches, e.g. "if Category is Food, Allergens must be filled".': 'Gilt nur, wenn ein anderes Feld zutrifft, z. B. „wenn Kategorie gleich Lebensmittel ist, müssen Allergene ausgefüllt sein“.'
+Assets: Assets
+'At least': Mindestens
+'At most': Höchstens
+'A–Z only': 'Nur A–Z'
+'Case sensitive': 'Groß-/Kleinschreibung beachten'
+'Catches unfinished copy': 'Findet unfertige Texte'
+'Catches values set by imports that are not in the option list': 'Findet Werte aus Importen, die nicht in der Optionsliste stehen'
+Characters: Zeichen
+Check: Prüfung
+'Checks length and check digit of GTIN-8, UPC-A (12), EAN-13 and GTIN-14 barcodes.': 'Prüft Länge und Prüfziffer von GTIN-8-, UPC-A- (12), EAN-13- und GTIN-14-Barcodes.'
+'Checks resolution, file type and size of linked images, e.g. at least 1000 × 1000 px for marketplaces.': 'Prüft Auflösung, Dateityp und Größe verknüpfter Bilder, z. B. mindestens 1000 × 1000 px für Marktplätze.'
+'Checks the value is of the expected kind, e.g. a whole number, email or URL. Useful for free-text fields filled by imports.': 'Prüft, ob der Wert die erwartete Art hat, z. B. Ganzzahl, E-Mail oder URL. Nützlich für Freitextfelder, die per Import befüllt werden.'
+'Choose how languages are checked.': 'Wählen Sie, wie Sprachen geprüft werden.'
+'Choose the class this profile checks.': 'Wählen Sie die Klasse, die dieses Profil prüft.'
+'Choose the field to check.': 'Wählen Sie das zu prüfende Feld.'
+'Choose what this rule should check.': 'Wählen Sie, was diese Regel prüfen soll.'
+'Class "{class}" does not exist here. Create it first, then import again.': 'Die Klasse „{class}“ existiert hier nicht. Legen Sie sie zuerst an und importieren Sie dann erneut.'
+'Compare with another field': 'Mit einem anderen Feld vergleichen'
+'Compare with published objects only': 'Nur mit veröffentlichten Objekten vergleichen'
+'Compares two fields, e.g. sale price ≤ list price, or valid-from ≤ valid-to.': 'Vergleicht zwei Felder, z. B. Aktionspreis ≤ Listenpreis oder gültig ab ≤ gültig bis.'
+Completeness: Vollständigkeit
+Condition: Bedingung
+'Conditional (if … then …)': 'Bedingt (wenn … dann …)'
+Content: Inhalt
+Count: Zählen
+'Count only': 'Nur zählen'
+'Counts linked objects, assets or documents (e.g. "at least 3 images", "exactly one category"). Unpublished objects can be ignored.': 'Zählt verknüpfte Objekte, Assets oder Dokumente (z. B. „mindestens 3 Bilder“, „genau eine Kategorie“). Unveröffentlichte Objekte können ignoriert werden.'
+Cross-field: Feldübergreifend
+'Custom service': 'Eigener Service'
+'Data objects': Datenobjekte
+'Data type': Datentyp
+Date: Datum
+'Date range': Datumsbereich
+'Decimal number': Dezimalzahl
+'Digits only': 'Nur Ziffern'
+Documents: Dokumente
+'Earliest date': 'Frühestes Datum'
+'Email address': E-Mail-Adresse
+'Example of a valid value': 'Beispiel für einen gültigen Wert'
+'Exclude the limits themselves': 'Grenzwerte selbst ausschließen'
+'Expected type': 'Erwarteter Typ'
+'Fail when the pattern matches': 'Fehlschlagen, wenn das Muster passt'
+'Fails when text contains placeholder or banned words like "lorem ipsum", "TBD" or competitor names.': 'Schlägt fehl, wenn der Text Platzhalter oder verbotene Wörter wie „lorem ipsum“, „TBD“ oder Namen von Mitbewerbern enthält.'
+'Field is mandatory in the class': 'Feld ist in der Klasse ein Pflichtfeld'
+'Field name looks like a barcode': 'Der Feldname deutet auf einen Barcode hin'
+'For "is one of", separate values with commas.': 'Bei „ist einer von“ Werte mit Kommas trennen.'
+'For lists, relations and galleries. Leave empty for "at least one".': 'Für Listen, Relationen und Galerien. Leer lassen für „mindestens einer“.'
+'Forbidden words / placeholders': 'Verbotene Wörter / Platzhalter'
+Format: Format
+'GTIN / EAN / UPC': 'GTIN / EAN / UPC'
+'Give partial credit when too short': 'Teilpunkte vergeben, wenn zu kurz'
+'Give the copy a name (190 characters at most).': 'Geben Sie der Kopie einen Namen (höchstens 190 Zeichen).'
+'Give the profile a name, for example "Web shop" or "Amazon".': 'Geben Sie dem Profil einen Namen, zum Beispiel „Webshop“ oder „Amazon“.'
+'Hex colour (#RRGGBB)': 'Hex-Farbe (#RRGGBB)'
+'Identifiers must not repeat': 'Kennungen dürfen sich nicht wiederholen'
+'Identifiers should not contain spaces or symbols': 'Kennungen sollten keine Leerzeichen oder Symbole enthalten'
+'If field': 'Wenn Feld'
+'Ignore unpublished objects': 'Unveröffentlichte Objekte ignorieren'
+'Ignore upper/lower case': 'Groß-/Kleinschreibung ignorieren'
+'Image quality': Bildqualität
+Images: Bilder
+'Item {number}: {message}': 'Eintrag {number}: {message}'
+JSON: JSON
+'Keep the message under 500 characters.': 'Die Meldung darf höchstens 500 Zeichen lang sein.'
+'Latest date': 'Spätestes Datum'
+'Length / word count': 'Länge / Wortanzahl'
+'Letter case': Groß-/Kleinschreibung
+Letters: Buchstaben
+'Letters and digits': 'Buchstaben und Ziffern'
+'Letters only': 'Nur Buchstaben'
+'Lower case only': 'Nur Kleinbuchstaben'
+'Match whole words only': 'Nur ganze Wörter'
+Maximum: Maximum
+'Maximum file size (MB)': 'Maximale Dateigröße (MB)'
+'Maximum must be greater than or equal to minimum.': 'Das Maximum muss größer oder gleich dem Minimum sein.'
+Media: Medien
+Minimum: Minimum
+'Minimum and maximum length in characters, words or list items. HTML tags are ignored.': 'Minimale und maximale Länge in Zeichen, Wörtern oder Listeneinträgen. HTML-Tags werden ignoriert.'
+'Minimum height (px)': 'Mindesthöhe (px)'
+'Minimum number of items': 'Mindestanzahl Einträge'
+'Minimum width (px)': 'Mindestbreite (px)'
+Mode: Modus
+'Most marketplaces need 1000 × 1000 px': 'Die meisten Marktplätze verlangen 1000 × 1000 px'
+'Must contain both letters and digits': 'Muss Buchstaben und Ziffern enthalten'
+'No custom checks are registered yet. See the README, section "Custom rules".': 'Es sind noch keine eigenen Prüfungen registriert. Siehe README, Abschnitt „Custom rules“.'
+'No other object of the same class may use the same value (e.g. SKU, EAN, URL key). Plain fields only.': 'Kein anderes Objekt derselben Klasse darf denselben Wert haben (z. B. SKU, EAN, URL-Key). Nur einfache Felder.'
+'Number range': Zahlenbereich
+'Only letters and digits, with optional spaces and extra characters. Typical for SKUs, codes and handles.': 'Nur Buchstaben und Ziffern, optional mit Leerzeichen und weiteren Zeichen. Typisch für SKUs, Codes und Handles.'
+'Only objects of class': 'Nur Objekte der Klasse'
+'Only these values are allowed': 'Nur diese Werte sind erlaubt'
+'Only users with the "Data Quality: manage rules" permission can change rules.': 'Nur Benutzer mit der Berechtigung „Data Quality: manage rules“ können Regeln ändern.'
+'Other field': 'Anderes Feld'
+'Passed to the check as options. Leave empty if the check has no settings.': 'Wird der Prüfung als Optionen übergeben. Leer lassen, wenn die Prüfung keine Einstellungen hat.'
+Pattern: Muster
+'Pattern (regular expression)': 'Muster (regulärer Ausdruck)'
+"Pick an object of the profile's class to test with.": 'Wählen Sie zum Testen ein Objekt aus der Klasse des Profils.'
+'Pick one of the checks your developers registered.': 'Wählen Sie eine der Prüfungen, die Ihre Entwickler registriert haben.'
+'Pick one of the listed values for {label}.': 'Wählen Sie für {label} einen der aufgeführten Werte.'
+'Please fix the highlighted fields.': 'Bitte korrigieren Sie die markierten Felder.'
+'Press Enter after each value. For select fields, pick "Suggest rules" to prefill the options.': 'Drücken Sie nach jedem Wert die Eingabetaste. Bei Auswahlfeldern füllt „Regeln vorschlagen“ die Optionen vor.'
+'Products sell better with images': 'Produkte mit Bildern verkaufen sich besser'
+'Relations / assets count': 'Anzahl Relationen / Assets'
+'Request failed.': 'Die Anfrage ist fehlgeschlagen.'
+'Required (completeness)': 'Pflichtfeld (Vollständigkeit)'
+'Rule type "{type}" is not installed. This rule is skipped.': 'Der Regeltyp „{type}“ ist nicht installiert. Diese Regel wird übersprungen.'
+'Runs a check written by your developers (a Symfony service implementing ObjectRuleInterface).': 'Führt eine Prüfung Ihrer Entwickler aus (ein Symfony-Service, der ObjectRuleInterface implementiert).'
+'Set a minimum, a maximum or both.': 'Legen Sie ein Minimum, ein Maximum oder beides fest.'
+'Set an earliest date, a latest date or both.': 'Legen Sie ein frühestes Datum, ein spätestes Datum oder beides fest.'
+'Settings (JSON)': 'Einstellungen (JSON)'
+'Settings must be valid JSON, for example {"minStock": 5}.': 'Die Einstellungen müssen gültiges JSON sein, zum Beispiel {"minStock": 5}.'
+'Short descriptions convert and rank worse': 'Kurze Beschreibungen konvertieren und ranken schlechter'
+'Shown to editors in the error so they know how to fix it.': 'Wird Redakteuren in der Fehlermeldung angezeigt, damit sie wissen, wie sie den Fehler beheben.'
+'Something went wrong on the server. Try again, and if it keeps happening ask your administrator to check the logs.': 'Auf dem Server ist ein Fehler aufgetreten. Versuchen Sie es erneut. Wenn das Problem bleibt, bitten Sie Ihren Administrator, die Logs zu prüfen.'
+Text: Text
+'The check "{check}" is not installed here. Pick one from the list.': 'Die Prüfung „{check}“ ist hier nicht installiert. Wählen Sie eine aus der Liste.'
+"The class can't change once rules exist. Create a new profile instead.": 'Die Klasse kann nicht mehr geändert werden, sobald Regeln existieren. Legen Sie stattdessen ein neues Profil an.'
+'The custom check "{check}" is not installed. Ask an administrator to fix this rule.': 'Die eigene Prüfung „{check}“ ist nicht installiert. Bitten Sie einen Administrator, diese Regel zu korrigieren.'
+'The date must fall in a window. Limits can be fixed (2027-01-01) or relative (today, -2 years, +6 months).': 'Das Datum muss in einem Zeitfenster liegen. Grenzen können fest (2027-01-01) oder relativ sein (today, -2 years, +6 months).'
+'The field must have a value. Works for text, numbers, selects, relations, images and lists.': 'Das Feld muss einen Wert haben. Funktioniert für Text, Zahlen, Auswahlfelder, Relationen, Bilder und Listen.'
+'The file is too large (5 MB at most).': 'Die Datei ist zu groß (höchstens 5 MB).'
+'The number must be within a minimum and maximum. Works with numeric, quantity value and text fields.': 'Die Zahl muss zwischen einem Minimum und einem Maximum liegen. Funktioniert mit Zahlen-, Mengenwert- und Textfeldern.'
+'The passing score must be a number between 0 and 100.': 'Der Score zum Bestehen muss eine Zahl zwischen 0 und 100 sein.'
+'The pattern of this rule is invalid. Ask an administrator to fix the rule.': 'Das Muster dieser Regel ist ungültig. Bitten Sie einen Administrator, die Regel zu korrigieren.'
+'The publishing score must be a number between 0 and 100.': 'Der Score zum Veröffentlichen muss eine Zahl zwischen 0 und 100 sein.'
+'The request body is not valid JSON.': 'Der Inhalt der Anfrage ist kein gültiges JSON.'
+'The rule list changed in the meantime. Reload the page and try again.': 'Die Regelliste wurde inzwischen geändert. Laden Sie die Seite neu und versuchen Sie es erneut.'
+'The value must be one of a fixed list, or must not be one of a blocked list.': 'Der Wert muss in einer festen Liste stehen oder darf nicht in einer Sperrliste stehen.'
+'The value must match a pattern, e.g. an SKU format like ABC-12345.': 'Der Wert muss einem Muster entsprechen, z. B. einem SKU-Format wie ABC-12345.'
+'Then this field': 'Dann dieses Feld'
+'These languages are not set up in the system: {languages}.': 'Diese Sprachen sind im System nicht eingerichtet: {languages}.'
+'These values are not allowed': 'Diese Werte sind nicht erlaubt'
+'This class no longer exists.': 'Diese Klasse existiert nicht mehr.'
+'This field does not exist in the class. Pick it from the list.': 'Dieses Feld gibt es in der Klasse nicht. Wählen Sie es aus der Liste.'
+'This field must be': 'Dieses Feld muss sein'
+'This file is not a Data Quality export. Export it again from the source system.': 'Diese Datei ist kein Data-Quality-Export. Exportieren Sie sie erneut aus dem Quellsystem.'
+'This object can''t be published yet because {reasons}. Fix this and publish again, or save without publishing. (Quality profile "{profile}")': 'Dieses Objekt kann noch nicht veröffentlicht werden, weil {reasons}. Beheben Sie das und veröffentlichen Sie erneut, oder speichern Sie ohne Veröffentlichung. (Qualitätsprofil „{profile}“)'
+'This object no longer exists.': 'Dieses Objekt existiert nicht mehr.'
+'This pattern is not valid. Check brackets and escape special characters with a backslash.': 'Dieses Muster ist ungültig. Prüfen Sie die Klammern und maskieren Sie Sonderzeichen mit einem Backslash.'
+'This quality profile no longer exists. Reload the page.': 'Dieses Qualitätsprofil existiert nicht mehr. Laden Sie die Seite neu.'
+'This rule could not run and is skipped: {error}': 'Diese Regel konnte nicht ausgeführt werden und wird übersprungen: {error}'
+'This rule has no field. It is skipped.': 'Diese Regel hat kein Feld. Sie wird übersprungen.'
+'This rule is not readable. Each rule must be an object with a type and a field.': 'Diese Regel ist nicht lesbar. Jede Regel muss ein Objekt mit Typ und Feld sein.'
+'This rule no longer exists. Reload the page.': 'Diese Regel existiert nicht mehr. Laden Sie die Seite neu.'
+'Turn the profile on before calculating scores.': 'Aktivieren Sie das Profil, bevor Sie Scores berechnen.'
+UUID: UUID
+'Uncategorised products are hard to find': 'Produkte ohne Kategorie sind schwer zu finden'
+'Unique value': 'Eindeutiger Wert'
+'Upper case only': 'Nur Großbuchstaben'
+'Use a shorter name (190 characters at most).': 'Verwenden Sie einen kürzeren Namen (höchstens 190 Zeichen).'
+'Uses the min/max from the class': 'Verwendet Min./Max. aus der Klasse'
+'Uses the pattern from the class': 'Verwendet das Muster aus der Klasse'
+Value: Wert
+Values: Werte
+'Web address (URL)': 'Webadresse (URL)'
+'Weight must be more than 0 and at most 1000.': 'Die Gewichtung muss größer als 0 und höchstens 1000 sein.'
+'When on, a minimum of 0 means the value must be greater than 0.': 'Wenn aktiv, bedeutet ein Minimum von 0, dass der Wert größer als 0 sein muss.'
+'Whole number': Ganzzahl
+'Whole numbers only': 'Nur ganze Zahlen'
+'Words or phrases': 'Wörter oder Ausdrücke'
+'Write the pattern without delimiters. Unicode is supported.': 'Schreiben Sie das Muster ohne Begrenzungszeichen. Unicode wird unterstützt.'
+'Yes / No': 'Ja / Nein'
+'You don''t have access to Data Quality. Ask an administrator for the "Data Quality: view" permission.': 'Sie haben keinen Zugriff auf Data Quality. Bitten Sie einen Administrator um die Berechtigung „Data Quality: view“.'
+"You don't have access to this object.": 'Sie haben keinen Zugriff auf dieses Objekt.'
+"You don't have access to this object. Pick another one.": 'Sie haben keinen Zugriff auf dieses Objekt. Wählen Sie ein anderes.'
+"You don't have permission to do this.": 'Sie haben keine Berechtigung dafür.'
+'Your session ended. Log in again and reload this page.': 'Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an und laden Sie die Seite neu.'
+'Your session expired. Reload the page and try again.': 'Ihre Sitzung ist abgelaufen. Laden Sie die Seite neu und versuchen Sie es erneut.'
+'alt text is missing': 'Alt-Text fehlt'
+assets: Assets
+'at least {min}': 'mindestens {min}'
+'at most {max}': 'höchstens {max}'
+'between {min} and {max}': 'zwischen {min} und {max}'
+'between {min} and {max} (exclusive)': 'zwischen {min} und {max} (Grenzwerte ausgeschlossen)'
+characters: Zeichen
+contains: enthält
+date: Datum
+'decimal number': Dezimalzahl
+'different from': 'verschieden von'
+documents: Dokumente
+'does not equal': 'ist ungleich'
+'email address': E-Mail-Adresse
+empty: leer
+'equal to': gleich
+equals: 'ist gleich'
+'file type .{ext} is not allowed (use {formats})': 'Dateityp .{ext} ist nicht erlaubt (verwenden Sie {formats})'
+'greater than': 'größer als'
+'greater than or equal to': 'größer als oder gleich'
+'greater than {min}': 'größer als {min}'
+'has a value': 'hat einen Wert'
+'hex colour (#rrggbb)': 'Hex-Farbe (#RRGGBB)'
+images: Bilder
+'is at least': 'ist mindestens'
+'is at most': 'ist höchstens'
+'is empty': 'ist leer'
+'is greater than': 'ist größer als'
+'is less than': 'ist kleiner als'
+'is not one of': 'ist keiner von'
+'is one of': 'ist einer von'
+items: Einträge
+json: JSON
+'less than': 'kleiner als'
+'less than or equal to': 'kleiner als oder gleich'
+'less than {max}': 'kleiner als {max}'
+'linked items': 'verknüpfte Elemente'
+'linked objects': 'verknüpfte Objekte'
+'rule "{rule}" must pass': 'die Regel „{rule}“ erfüllt sein muss'
+text: Text
+'the quality score is {score}%, publishing needs at least {threshold}%': 'der Qualitäts-Score {score} % beträgt und zum Veröffentlichen mindestens {threshold} % nötig sind'
+uuid: UUID
+'web address (url)': 'Webadresse (URL)'
+'whole number': Ganzzahl
+words: Wörter
+'yes / no': 'Ja / Nein'
+'{field} "{value}" has a wrong check digit. Check the number for typos.': '{field} „{value}“ hat eine falsche Prüfziffer. Prüfen Sie die Nummer auf Tippfehler.'
+'{field} "{value}" is already used by object ID {ids}. Use a unique value.': '{field} „{value}“ wird bereits von Objekt-ID {ids} verwendet. Verwenden Sie einen eindeutigen Wert.'
+'{field} "{value}" is not a valid barcode. It must have {lengths} digits.': '{field} „{value}“ ist kein gültiger Barcode. Er muss {lengths} Ziffern haben.'
+'{field} ({value}) must be {op} {other} ({otherValue}).': '{field} ({value}) muss {op} {other} ({otherValue}) sein.'
+'{field} cannot be compared with {other}. Both must be numbers or dates.': '{field} kann nicht mit {other} verglichen werden. Beide müssen Zahlen oder Datumswerte sein.'
+'{field} contains "{words}". Replace it with real content.': '{field} enthält „{words}“. Ersetzen Sie das durch echte Inhalte.'
+'{field} contains a format that is not allowed: "{value}".': '{field} enthält ein nicht erlaubtes Format: „{value}“.'
+'{field} contains characters that are not allowed: {chars}. Remove them.': '{field} enthält nicht erlaubte Zeichen: {chars}. Entfernen Sie sie.'
+'{field} has "{value}", which is not in the allowed list. Use one of: {allowed}.': '{field} hat „{value}“, das nicht in der Liste der erlaubten Werte steht. Verwenden Sie einen von: {allowed}.'
+'{field} has the wrong format: "{value}".': '{field} hat das falsche Format: „{value}“.'
+'{field} has the wrong format: "{value}". Example of a valid value: {hint}.': '{field} hat das falsche Format: „{value}“. Beispiel für einen gültigen Wert: {hint}.'
+'{field} has {count} of {min} required items. Add {missing} more.': '{field} hat {count} von {min} erforderlichen Einträgen. Ergänzen Sie {missing} weitere.'
+'{field} has {count} {noun}; at least {min} are needed. Add {missing} more.': '{field} hat {count} {noun}; mindestens {min} sind nötig. Ergänzen Sie {missing} weitere.'
+'{field} has {count} {noun}; at most {max} are allowed. Remove {extra}.': '{field} hat {count} {noun}; höchstens {max} sind erlaubt. Entfernen Sie {extra}.'
+'{field} has {length} {unit}; at least {min} are needed. Add {missing} more.': '{field} hat {length} {unit}; mindestens {min} sind nötig. Ergänzen Sie {missing} weitere.'
+'{field} has {length} {unit}; the maximum is {max}. Shorten it by {extra}.': '{field} hat {length} {unit}; das Maximum ist {max}. Kürzen Sie um {extra}.'
+'{field} is empty. Add a value.': '{field} ist leer. Tragen Sie einen Wert ein.'
+'{field} is not a valid date.': '{field} ist kein gültiges Datum.'
+'{field} is {value}; it must be on or after {limit}.': '{field} ist {value}; es muss am oder nach dem {limit} liegen.'
+'{field} is {value}; it must be on or before {limit}.': '{field} ist {value}; es muss am oder vor dem {limit} liegen.'
+'{field} is {value}; it must be {range}.': '{field} ist {value}; erlaubt ist {range}.'
+'{field} must be "{expectation}" because {condition}. Current value: {value}.': '{field} muss die Bedingung „{expectation}“ erfüllen, da gilt: {condition}. Aktueller Wert: {value}.'
+'{field} must be a number, but is "{value}".': '{field} muss eine Zahl sein, ist aber „{value}“.'
+'{field} must be a whole number, but is {value}.': '{field} muss eine ganze Zahl sein, ist aber {value}.'
+'{field} must be {type}. "{value}" is not.': '{field} muss vom Typ „{type}“ sein. „{value}“ ist es nicht.'
+'{field} must contain both letters and digits.': '{field} muss Buchstaben und Ziffern enthalten.'
+'{field} uses a value that is not allowed: "{value}". Choose another value.': '{field} hat einen nicht erlaubten Wert: „{value}“. Wählen Sie einen anderen Wert.'
+'{field}: {problems}': '{field}: {problems}'
+'{file}: {issue}': '{file}: {issue}'
+'{label} has no placeholder text': '{label} enthält keinen Platzhaltertext'
+'{label} has the right format': '{label} hat das richtige Format'
+'{label} is a valid barcode': '{label} ist ein gültiger Barcode'
+'{label} is assigned': '{label} ist zugeordnet'
+'{label} is detailed enough': '{label} ist ausführlich genug'
+'{label} is filled': '{label} ist ausgefüllt'
+'{label} is high resolution': '{label} ist hochauflösend'
+'{label} is in range': '{label} liegt im Bereich'
+'{label} is required.': '{label} ist erforderlich.'
+'{label} is unique': '{label} ist eindeutig'
+'{label} must be a number.': '{label} muss eine Zahl sein.'
+'{label} uses a known value': '{label} hat einen bekannten Wert'
+'{label} uses safe characters': '{label} enthält nur sichere Zeichen'
+'{size} MB, maximum is {max} MB': '{size} MB, Maximum ist {max} MB'
+'{width} × {height} px, needs at least {minWidth} × {minHeight} px': '{width} × {height} px, mindestens {minWidth} × {minHeight} px erforderlich'

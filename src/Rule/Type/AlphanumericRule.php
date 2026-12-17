@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Catlyn\DataQualityBundle\Rule\Type;
 
+use Catlyn\DataQualityBundle\I18n\Texts;
 use Catlyn\DataQualityBundle\Rule\AbstractRuleType;
 use Catlyn\DataQualityBundle\Rule\OptionField;
 use Catlyn\DataQualityBundle\Rule\RuleContext;
@@ -79,7 +80,7 @@ final class AlphanumericRule extends AbstractRuleType
 
         if (!preg_match('/^['.$class.']+$/u', $text)) {
             $bad = array_slice(array_unique(mb_str_split((string) preg_replace('/['.$class.']/u', '', $text))), 0, 6);
-            $chars = implode(' ', array_map(static fn ($c) => $c === ' ' ? '(space)' : $c, $bad));
+            $chars = implode(' ', array_map(static fn ($c) => $c === ' ' ? Texts::t('(space)') : $c, $bad));
 
             return RuleOutcome::fail($this->message($context, '{field} contains characters that are not allowed: {chars}. Remove them.', [
                 '{chars}' => $chars,

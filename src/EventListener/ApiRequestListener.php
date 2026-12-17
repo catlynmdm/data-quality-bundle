@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Catlyn\DataQualityBundle\EventListener;
 
+use Catlyn\DataQualityBundle\I18n\LocaleResolver;
+use Catlyn\DataQualityBundle\I18n\Texts;
 use Catlyn\DataQualityBundle\Security\CsrfGuard;
 use Catlyn\DataQualityBundle\Security\UserContext;
 use Catlyn\DataQualityBundle\Service\ValidationFailed;
@@ -29,6 +31,7 @@ final class ApiRequestListener
         private readonly CsrfGuard $csrf,
         private readonly Environment $twig,
         private readonly LoggerInterface $logger,
+        private readonly ?LocaleResolver $locales = null,
     ) {
     }
 
@@ -60,8 +63,8 @@ final class ApiRequestListener
             if ($inner instanceof AccessDeniedException || $inner instanceof AuthenticationException) {
                 if (str_starts_with($route, 'catlyn_dq_api_')) {
                     $event->setResponse($this->user->getUser() === null
-                        ? new JsonResponse(['error' => 'Your session ended. Log in again and reload this page.'], 401)
-                        : new JsonResponse(['error' => 'You don\'t have permission to do this.'], 403));
+                        ? new JsonResponse(['error' => Texts::t('Your session ended. Log in again and reload this page.')], 401)
+                        : new JsonResponse(['error' => Texts::t('You don\'t have permission to do this.')], 403));
                 }
 
                 return;
@@ -73,10 +76,10 @@ final class ApiRequestListener
             $message = $e->getMessage();
         } elseif ($e instanceof HttpExceptionInterface) {
             $status = $e->getStatusCode();
-            $message = $e->getMessage() ?: Response::$statusTexts[$status] ?? 'Request failed.';
+            $message = $e->getMessage() ?: Texts::t(Response::$statusTexts[$status] ?? 'Request failed.');
         } else {
             $status = 500;
-            $message = 'Something went wrong on the server. Try again, and if it keeps happening ask your administrator to check the logs.';
+            $message = Texts::t('Something went wrong on the server. Try again, and if it keeps happening ask your administrator to check the logs.');
             $this->logger->error('Data quality request failed: {error}', ['error' => $e->getMessage(), 'exception' => $e]);
         }
 
@@ -91,7 +94,11 @@ final class ApiRequestListener
         }
 
         $event->setResponse(new Response(
-            $this->twig->render('@CatlynDataQuality/error.html.twig', ['status' => $status, 'message' => $message]),
+            $this->twig->render('@CatlynDataQuality/error.html.twig', [
+                'status' => $status,
+                'message' => $message,
+                'lang' => $this->locales?->resolve($event->getRequest()) ?? LocaleResolver::DEFAULT,
+            ]),
             $status,
         ));
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Catlyn\DataQualityBundle;
 
+use Catlyn\DataQualityBundle\I18n\Texts;
 use Catlyn\DataQualityBundle\Installer\Installer;
 use Catlyn\Extension\Bundle\AbstractCatlynBundle;
 use Catlyn\Extension\Bundle\Installer\InstallerInterface;
@@ -16,7 +17,7 @@ final class CatlynDataQualityBundle extends AbstractCatlynBundle implements Catl
     use BundleAdminClassicTrait;
     use PackageVersionTrait;
 
-    public const ASSET_VERSION = '1.0.2';
+    public const ASSET_VERSION = '1.1.0';
 
     public static function assetVersion(): string
     {
@@ -43,6 +44,21 @@ final class CatlynDataQualityBundle extends AbstractCatlynBundle implements Catl
         return 'catlyn/data-quality-bundle';
     }
 
+    public function boot(): void
+    {
+        parent::boot();
+        // lets rule types and value objects translate their texts through Texts::t()
+        if ($this->container?->has(Texts::class)) {
+            Texts::setInstance($this->container->get(Texts::class));
+        }
+    }
+
+    public function shutdown(): void
+    {
+        Texts::setInstance(null);
+        parent::shutdown();
+    }
+
     public function getInstaller(): ?InstallerInterface
     {
         return $this->container->get(Installer::class);
@@ -50,7 +66,10 @@ final class CatlynDataQualityBundle extends AbstractCatlynBundle implements Catl
 
     public function getJsPaths(): array
     {
-        return ['/bundles/catlyndataquality/admin/startup.js?v='.self::ASSET_VERSION];
+        return [
+            '/bundles/catlyndataquality/js/i18n.js?v='.self::ASSET_VERSION,
+            '/bundles/catlyndataquality/admin/startup.js?v='.self::ASSET_VERSION,
+        ];
     }
 
     public function getCssPaths(): array

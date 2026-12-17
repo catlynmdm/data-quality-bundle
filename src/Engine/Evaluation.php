@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Catlyn\DataQualityBundle\Engine;
 
+use Catlyn\DataQualityBundle\I18n\Texts;
 use Catlyn\DataQualityBundle\Model\Profile;
 
 final class Evaluation
@@ -53,17 +54,18 @@ final class Evaluation
         $threshold = $this->profile->publishThreshold ?? $this->profile->passThreshold;
         $reasons = [];
         if ($this->score < $threshold) {
-            $reasons[] = sprintf('the quality score is %s%%, publishing needs at least %s%%', self::pct($this->score), self::pct($threshold));
+            $reasons[] = Texts::t('the quality score is {score}%, publishing needs at least {threshold}%', ['{score}' => self::pct($this->score), '{threshold}' => self::pct($threshold)]);
         }
         foreach ($this->blockingFailures() as $r) {
-            $reasons[] = $r->failures[0]['message'] ?? sprintf('rule "%s" must pass', $r->rule->name);
+            $reasons[] = $r->failures[0]['message'] ?? Texts::t('rule "{rule}" must pass', ['{rule}' => $r->rule->name]);
         }
         if ($reasons === []) {
             return null;
         }
 
-        return sprintf('This object can\'t be published yet because %s. Fix this and publish again, or save without publishing. (Quality profile "%s")',
-            implode('; ', array_slice($reasons, 0, 5)), $this->profile->name);
+        return Texts::t('This object can\'t be published yet because {reasons}. Fix this and publish again, or save without publishing. (Quality profile "{profile}")', [
+            '{reasons}' => implode('; ', array_slice($reasons, 0, 5)), '{profile}' => $this->profile->name,
+        ]);
     }
 
     public function toArray(): array

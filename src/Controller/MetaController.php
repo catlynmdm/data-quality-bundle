@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Catlyn\DataQualityBundle\Controller;
 
 use Catlyn\DataQualityBundle\Field\FieldCatalog;
+use Catlyn\DataQualityBundle\I18n\Texts;
 use Catlyn\DataQualityBundle\Repository\ProfileRepository;
 use Catlyn\DataQualityBundle\Repository\ScoreRepository;
 use Catlyn\DataQualityBundle\Rule\ObjectRuleRegistry;
@@ -42,7 +43,7 @@ class MetaController extends AbstractController
         $classes = [];
         $listing = new ClassDefinition\Listing();
         foreach ($listing->load() as $class) {
-            $classes[] = ['id' => (string) $class->getId(), 'name' => (string) $class->getName(), 'title' => $class->getTitle() ?: (string) $class->getName(), 'group' => $class->getGroup()];
+            $classes[] = ['id' => (string) $class->getId(), 'name' => (string) $class->getName(), 'title' => Texts::label($class->getTitle() ?: (string) $class->getName()), 'group' => $class->getGroup() ? Texts::label((string) $class->getGroup()) : $class->getGroup()];
         }
         usort($classes, static fn ($a, $b) => strcasecmp($a['title'], $b['title']));
 
@@ -55,7 +56,7 @@ class MetaController extends AbstractController
 
         $objectRules = [];
         foreach ($this->objectRules->all() as $rule) {
-            $objectRules[] = ['name' => $rule->getName(), 'label' => $rule->getLabel(), 'options' => $rule->getOptionFields(), 'classIds' => $rule->getSupportedClassIds()];
+            $objectRules[] = ['name' => $rule->getName(), 'label' => Texts::t($rule->getLabel()), 'options' => $rule->getOptionFields(), 'classIds' => $rule->getSupportedClassIds()];
         }
 
         return $this->json([
@@ -102,6 +103,6 @@ class MetaController extends AbstractController
 
     private function classOr404(string $classId): ClassDefinition
     {
-        return ClassDefinition::getById($classId) ?? throw new NotFoundHttpException('This class no longer exists.');
+        return ClassDefinition::getById($classId) ?? throw new NotFoundHttpException(Texts::t('This class no longer exists.'));
     }
 }

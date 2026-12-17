@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Catlyn\DataQualityBundle\Rule\Type;
 
+use Catlyn\DataQualityBundle\I18n\Texts;
 use Catlyn\DataQualityBundle\Rule\AbstractRuleType;
 use Catlyn\DataQualityBundle\Rule\OptionField;
 use Catlyn\DataQualityBundle\Rule\RuleContext;
@@ -49,7 +50,7 @@ final class RegexRule extends AbstractRuleType
     {
         $errors = parent::validateOptions($options);
         if (!isset($errors['pattern']) && self::compile($options) === null) {
-            $errors['pattern'] = 'This pattern is not valid. Check brackets and escape special characters with a backslash.';
+            $errors['pattern'] = Texts::t('This pattern is not valid. Check brackets and escape special characters with a backslash.');
         }
 
         return $errors;
@@ -59,7 +60,7 @@ final class RegexRule extends AbstractRuleType
     {
         $regex = self::compile($options);
         if ($regex === null) {
-            return RuleOutcome::fail('The pattern of this rule is invalid. Ask an administrator to fix the rule.');
+            return RuleOutcome::fail(Texts::t('The pattern of this rule is invalid. Ask an administrator to fix the rule.'));
         }
         $negate = (bool) ($options['negate'] ?? false);
 
@@ -70,12 +71,14 @@ final class RegexRule extends AbstractRuleType
             }
             if (((bool) preg_match($regex, $text)) === $negate) {
                 $hint = trim((string) ($options['hint'] ?? ''));
+                $params = ['{value}' => self::shorten($text), '{hint}' => $hint];
+                if ($negate) {
+                    return RuleOutcome::fail($this->message($context, '{field} contains a format that is not allowed: "{value}".', $params));
+                }
 
-                return RuleOutcome::fail($this->message(
-                    $context,
-                    $negate ? '{field} contains a format that is not allowed: "{value}".' : '{field} has the wrong format: "{value}".'.($hint !== '' ? ' Example of a valid value: {hint}.' : ''),
-                    ['{value}' => self::shorten($text), '{hint}' => $hint],
-                ));
+                return RuleOutcome::fail($hint !== ''
+                    ? $this->message($context, '{field} has the wrong format: "{value}". Example of a valid value: {hint}.', $params)
+                    : $this->message($context, '{field} has the wrong format: "{value}".', $params));
             }
         }
 

@@ -6,6 +6,7 @@ namespace Catlyn\DataQualityBundle\Controller;
 
 use Catlyn\DataQualityBundle\Engine\Evaluation;
 use Catlyn\DataQualityBundle\Field\FieldCatalog;
+use Catlyn\DataQualityBundle\I18n\Texts;
 use Catlyn\DataQualityBundle\Repository\AuditLog;
 use Catlyn\DataQualityBundle\Repository\ProfileRepository;
 use Catlyn\DataQualityBundle\Repository\ScoreRepository;
@@ -50,7 +51,7 @@ class ReportController extends AbstractController
         $top = $this->scores->topFailingRules($id, 8);
         foreach ($top as &$row) {
             $row['fieldLabel'] = $row['fieldPath'] ? $this->catalog->label($profile->classId, $row['fieldPath']) : null;
-            $row['typeLabel'] = $this->types->get($row['type'])?->getLabel() ?? $row['type'];
+            $row['typeLabel'] = Texts::t($this->types->get($row['type'])?->getLabel() ?? $row['type']);
         }
         unset($row);
 
@@ -148,7 +149,7 @@ class ReportController extends AbstractController
     {
         $this->user->requireManage();
         if (strlen((string) $request->getContent()) > 5 * 1024 * 1024) {
-            throw new ValidationFailed(['file' => 'The file is too large (5 MB at most).']);
+            throw new ValidationFailed(['file' => Texts::t('The file is too large (5 MB at most).')]);
         }
 
         return $this->json($this->transfer->import($this->body($request)));
@@ -158,10 +159,10 @@ class ReportController extends AbstractController
     {
         $object = Concrete::getById($id);
         if (!$object instanceof Concrete) {
-            throw new NotFoundHttpException('This object no longer exists.');
+            throw new NotFoundHttpException(Texts::t('This object no longer exists.'));
         }
         if (!$object->isAllowed('view', $this->user->getUser())) {
-            throw new AccessDeniedHttpException('You don\'t have access to this object.');
+            throw new AccessDeniedHttpException(Texts::t('You don\'t have access to this object.'));
         }
 
         return $object;
@@ -176,7 +177,7 @@ class ReportController extends AbstractController
             $data = $evaluation->toArray();
             foreach ($data['results'] as &$r) {
                 $r['fieldLabel'] = $r['fieldPath'] ? $this->catalog->label($classId, $r['fieldPath']) : null;
-                $r['typeLabel'] = $this->types->get($r['type'])?->getLabel() ?? $r['type'];
+                $r['typeLabel'] = Texts::t($this->types->get($r['type'])?->getLabel() ?? $r['type']);
             }
             unset($r);
             $profiles[] = $data;

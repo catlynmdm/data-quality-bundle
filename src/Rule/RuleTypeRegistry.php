@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Catlyn\DataQualityBundle\Rule;
 
+use Catlyn\DataQualityBundle\I18n\Texts;
 use Symfony\Component\DependencyInjection\Attribute\TaggedIterator;
 
 final class RuleTypeRegistry
@@ -36,9 +37,9 @@ final class RuleTypeRegistry
         foreach ($this->types as $type) {
             $out[] = [
                 'type' => $type->getType(),
-                'label' => $type->getLabel(),
-                'description' => $type->getDescription(),
-                'category' => $type->getCategory(),
+                'label' => Texts::t($type->getLabel()),
+                'description' => Texts::t($type->getDescription()),
+                'category' => Texts::t($type->getCategory()),
                 'requiresField' => $type->requiresField(),
                 'options' => $type->getOptionFields(),
             ];

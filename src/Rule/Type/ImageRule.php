@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Catlyn\DataQualityBundle\Rule\Type;
 
+use Catlyn\DataQualityBundle\I18n\Texts;
 use Catlyn\DataQualityBundle\Rule\AbstractRuleType;
 use Catlyn\DataQualityBundle\Rule\OptionField;
 use Catlyn\DataQualityBundle\Rule\RuleContext;
@@ -64,7 +65,7 @@ final class ImageRule extends AbstractRuleType
             if ($issue === null) {
                 ++$good;
             } else {
-                $problems[] = sprintf('%s: %s', $image->getFilename(), $issue);
+                $problems[] = Texts::t('{file}: {issue}', ['{file}' => $image->getFilename(), '{issue}' => $issue]);
             }
         }
 
@@ -73,7 +74,7 @@ final class ImageRule extends AbstractRuleType
         }
 
         return RuleOutcome::partial($good / count($images), $this->message($context, '{field}: {problems}', [
-            '{problems}' => implode('; ', array_slice($problems, 0, 3)).(count($problems) > 3 ? sprintf(' (+%d more)', count($problems) - 3) : ''),
+            '{problems}' => implode('; ', array_slice($problems, 0, 3)).(count($problems) > 3 ? ' '.Texts::t('(+{count} more)', ['{count}' => count($problems) - 3]) : ''),
         ]));
     }
 
@@ -84,25 +85,25 @@ final class ImageRule extends AbstractRuleType
         $width = (int) $image->getWidth();
         $height = (int) $image->getHeight();
         if (($minW && $width < $minW) || ($minH && $height < $minH)) {
-            return sprintf('%d × %d px, needs at least %d × %d px', $width, $height, $minW, $minH);
+            return Texts::t('{width} × {height} px, needs at least {minWidth} × {minHeight} px', ['{width}' => $width, '{height}' => $height, '{minWidth}' => $minW, '{minHeight}' => $minH]);
         }
 
         $formats = array_map(static fn ($f) => ltrim(mb_strtolower((string) $f), '.'), (array) ($options['formats'] ?? []));
         $ext = mb_strtolower(pathinfo((string) $image->getFilename(), PATHINFO_EXTENSION));
         if ($formats && !in_array($ext, $formats, true)) {
-            return sprintf('file type .%s is not allowed (use %s)', $ext, implode(', ', $formats));
+            return Texts::t('file type .{ext} is not allowed (use {formats})', ['{ext}' => $ext, '{formats}' => implode(', ', $formats)]);
         }
 
         $maxMb = (float) ($options['max_size_mb'] ?? 0);
         if ($maxMb > 0) {
             $size = (int) $image->getFileSize();
             if ($size > $maxMb * 1024 * 1024) {
-                return sprintf('%.1f MB, maximum is %s MB', $size / 1048576, $maxMb);
+                return Texts::t('{size} MB, maximum is {max} MB', ['{size}' => sprintf('%.1f', $size / 1048576), '{max}' => sprintf('%s', $maxMb)]);
             }
         }
 
         if (!empty($options['require_alt']) && trim((string) $image->getMetadata('alt', $locale)) === '') {
-            return 'alt text is missing';
+            return Texts::t('alt text is missing');
         }
 
         return null;

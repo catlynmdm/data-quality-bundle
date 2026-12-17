@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Catlyn\DataQualityBundle\Security;
 
+use Catlyn\DataQualityBundle\I18n\Texts;
 use Catlyn\Model\User;
 use Catlyn\Security\User\TokenStorageUserResolver;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -45,7 +46,7 @@ class UserContext
     public function requireView(): User
     {
         if (!$this->canView()) {
-            throw new AccessDeniedHttpException('You don\'t have access to Data Quality. Ask an administrator for the "Data Quality: view" permission.');
+            throw new AccessDeniedHttpException(Texts::t('You don\'t have access to Data Quality. Ask an administrator for the "Data Quality: view" permission.'));
         }
 
         return $this->getUser();
@@ -54,7 +55,7 @@ class UserContext
     public function requireManage(): User
     {
         if (!$this->can(self::PERMISSION_MANAGE)) {
-            throw new AccessDeniedHttpException('Only users with the "Data Quality: manage rules" permission can change rules.');
+            throw new AccessDeniedHttpException(Texts::t('Only users with the "Data Quality: manage rules" permission can change rules.'));
         }
 
         return $this->getUser();

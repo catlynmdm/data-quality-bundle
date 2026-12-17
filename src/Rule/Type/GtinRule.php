@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Catlyn\DataQualityBundle\Rule\Type;
 
+use Catlyn\DataQualityBundle\I18n\Texts;
 use Catlyn\DataQualityBundle\Rule\AbstractRuleType;
 use Catlyn\DataQualityBundle\Rule\OptionField;
 use Catlyn\DataQualityBundle\Rule\RuleContext;
@@ -44,7 +45,7 @@ final class GtinRule extends AbstractRuleType
         $errors = parent::validateOptions($options);
         foreach ((array) ($options['lengths'] ?? []) as $length) {
             if (!is_scalar($length) || !ctype_digit((string) $length) || (int) $length < 1) {
-                $errors['lengths'] = 'Accepted lengths must be whole numbers, for example 8, 12, 13 and 14.';
+                $errors['lengths'] = Texts::t('Accepted lengths must be whole numbers, for example 8, 12, 13 and 14.');
             }
         }
 

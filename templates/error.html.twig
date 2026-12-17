@@ -1,5 +1,12 @@
+{%- set headings = {
+    en: {403: 'No access', 404: 'Not found', other: 'Something went wrong'},
+    de: {403: 'Kein Zugriff', 404: 'Nicht gefunden', other: 'Etwas ist schiefgelaufen'},
+    fr: {403: 'Accès refusé', 404: 'Introuvable', other: 'Une erreur est survenue'},
+    it: {403: 'Accesso negato', 404: 'Non trovato', other: 'Si è verificato un errore'},
+} -%}
+{%- set lang = lang|default('en') in headings|keys ? lang|default('en') : 'en' -%}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ lang }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,7 +18,7 @@
     <main class="dq-page">
         <div class="dq-empty dq-empty--page" role="alert">
             <svg class="dq-empty__icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M12 8v5m0 3.5v.01M10.3 3.9 2.6 17.3A2 2 0 0 0 4.3 20.3h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
-            <h1>{{ status == 403 ? 'No access' : (status == 404 ? 'Not found' : 'Something went wrong') }}</h1>
+            <h1>{{ status in [403, 404] ? headings[lang][status] : headings[lang].other }}</h1>
             <p>{{ message }}</p>
         </div>
     </main>

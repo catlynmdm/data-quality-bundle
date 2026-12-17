@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Catlyn\DataQualityBundle\Rule\Type;
 
+use Catlyn\DataQualityBundle\I18n\Texts;
 use Catlyn\DataQualityBundle\Rule\AbstractRuleType;
 use Catlyn\DataQualityBundle\Rule\OptionField;
 use Catlyn\DataQualityBundle\Rule\RuleContext;
@@ -51,9 +52,9 @@ final class LengthRule extends AbstractRuleType
         $min = $options['min'] ?? null;
         $max = $options['max'] ?? null;
         if (($min === null || $min === '') && ($max === null || $max === '')) {
-            $errors['min'] = 'Set a minimum, a maximum or both.';
+            $errors['min'] = Texts::t('Set a minimum, a maximum or both.');
         } elseif (is_numeric($min) && is_numeric($max) && (int) $min > (int) $max) {
-            $errors['max'] = 'Maximum must be greater than or equal to minimum.';
+            $errors['max'] = Texts::t('Maximum must be greater than or equal to minimum.');
         }
 
         return $errors;
@@ -72,7 +73,7 @@ final class LengthRule extends AbstractRuleType
 
         if ($min !== null && $length < $min) {
             $msg = $this->message($context, '{field} has {length} {unit}; at least {min} are needed. Add {missing} more.', [
-                '{length}' => $length, '{unit}' => $unit, '{min}' => $min, '{missing}' => $min - $length,
+                '{length}' => $length, '{unit}' => Texts::t($unit), '{min}' => $min, '{missing}' => $min - $length,
             ]);
 
             return ($options['partial_credit'] ?? true) && $min > 0
@@ -81,7 +82,7 @@ final class LengthRule extends AbstractRuleType
         }
         if ($max !== null && $length > $max) {
             return RuleOutcome::fail($this->message($context, '{field} has {length} {unit}; the maximum is {max}. Shorten it by {extra}.', [
-                '{length}' => $length, '{unit}' => $unit, '{max}' => $max, '{extra}' => $length - $max,
+                '{length}' => $length, '{unit}' => Texts::t($unit), '{max}' => $max, '{extra}' => $length - $max,
             ]));
         }
 

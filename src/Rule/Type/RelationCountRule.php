@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Catlyn\DataQualityBundle\Rule\Type;
 
+use Catlyn\DataQualityBundle\I18n\Texts;
 use Catlyn\DataQualityBundle\Rule\AbstractRuleType;
 use Catlyn\DataQualityBundle\Rule\OptionField;
 use Catlyn\DataQualityBundle\Rule\RuleContext;
@@ -60,11 +61,11 @@ final class RelationCountRule extends AbstractRuleType
         $max = $options['max'] ?? null;
         foreach (['min' => $min, 'max' => $max] as $key => $value) {
             if (!isset($errors[$key]) && is_numeric($value) && (int) $value < 0) {
-                $errors[$key] = 'A count can\'t be negative.';
+                $errors[$key] = Texts::t('A count can\'t be negative.');
             }
         }
         if (!$errors && is_numeric($min) && is_numeric($max) && (int) $min > (int) $max) {
-            $errors['max'] = 'Maximum must be greater than or equal to minimum.';
+            $errors['max'] = Texts::t('Maximum must be greater than or equal to minimum.');
         }
 
         return $errors;
@@ -88,7 +89,7 @@ final class RelationCountRule extends AbstractRuleType
 
         $min = is_numeric($options['min'] ?? null) ? (int) $options['min'] : null;
         $max = is_numeric($options['max'] ?? null) ? (int) $options['max'] : null;
-        $noun = ['any' => 'linked items', 'asset' => 'assets', 'image' => 'images', 'object' => 'linked objects', 'document' => 'documents'][$type] ?? 'items';
+        $noun = Texts::t(['any' => 'linked items', 'asset' => 'assets', 'image' => 'images', 'object' => 'linked objects', 'document' => 'documents'][$type] ?? 'items');
 
         if ($min !== null && $count < $min) {
             $msg = $this->message($context, '{field} has {count} {noun}; at least {min} are needed. Add {missing} more.', [
