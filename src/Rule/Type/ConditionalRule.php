@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Catlyn\DataQualityBundle\Rule\Type;
 
+use Catlyn\DataQualityBundle\I18n\Texts;
 use Catlyn\DataQualityBundle\Rule\AbstractRuleType;
 use Catlyn\DataQualityBundle\Rule\Comparator;
 use Catlyn\DataQualityBundle\Rule\OptionField;
@@ -68,15 +69,15 @@ final class ConditionalRule extends AbstractRuleType
             return RuleOutcome::pass();
         }
 
-        $expectation = Comparator::OPERATORS[$thenOp] ?? $thenOp;
+        $expectation = isset(Comparator::OPERATORS[$thenOp]) ? Texts::t(Comparator::OPERATORS[$thenOp]) : $thenOp;
         if (Comparator::needsValue($thenOp)) {
             $expectation .= ' '.(string) ($options['then_value'] ?? '');
         }
 
         return RuleOutcome::fail($this->message($context, '{field} must be "{expectation}" because {condition}. Current value: {value}.', [
             '{expectation}' => $expectation,
-            '{condition}' => trim(sprintf('%s %s %s', $ifField, Comparator::OPERATORS[$ifOp] ?? $ifOp, Comparator::needsValue($ifOp) ? (string) ($options['if_value'] ?? '') : '')),
-            '{value}' => ValueNormalizer::isEmpty($value) ? 'empty' : '"'.self::shorten($value).'"',
+            '{condition}' => trim(sprintf('%s %s %s', $ifField, isset(Comparator::OPERATORS[$ifOp]) ? Texts::t(Comparator::OPERATORS[$ifOp]) : $ifOp, Comparator::needsValue($ifOp) ? (string) ($options['if_value'] ?? '') : '')),
+            '{value}' => ValueNormalizer::isEmpty($value) ? Texts::t('empty') : '"'.self::shorten($value).'"',
         ]));
     }
 }

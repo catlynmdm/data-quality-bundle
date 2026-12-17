@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Catlyn\DataQualityBundle\Rule\Type;
 
+use Catlyn\DataQualityBundle\I18n\Texts;
 use Catlyn\DataQualityBundle\Rule\AbstractRuleType;
 use Catlyn\DataQualityBundle\Rule\Comparator;
 use Catlyn\DataQualityBundle\Rule\OptionField;
@@ -65,7 +66,7 @@ final class CompareFieldsRule extends AbstractRuleType
         }
 
         return $ok ? RuleOutcome::pass() : RuleOutcome::fail($this->message($context, '{field} ({value}) must be {op} {other} ({otherValue}).', [
-            '{value}' => self::shorten($value), '{op}' => self::OPS[$op] ?? $op,
+            '{value}' => self::shorten($value), '{op}' => isset(self::OPS[$op]) ? Texts::t(self::OPS[$op]) : $op,
             '{other}' => $otherPath, '{otherValue}' => self::shorten($other),
         ]));
     }

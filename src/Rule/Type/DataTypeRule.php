@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Catlyn\DataQualityBundle\Rule\Type;
 
+use Catlyn\DataQualityBundle\I18n\Texts;
 use Catlyn\DataQualityBundle\Rule\AbstractRuleType;
 use Catlyn\DataQualityBundle\Rule\OptionField;
 use Catlyn\DataQualityBundle\Rule\RuleContext;
@@ -67,7 +68,8 @@ final class DataTypeRule extends AbstractRuleType
         }
 
         return RuleOutcome::fail($this->message($context, '{field} must be {type}. "{value}" is not.', [
-            '{type}' => mb_strtolower(self::TYPES[$expected] ?? $expected),
+            // the lower-case phrase is its own catalog key, so languages that capitalise nouns can do so
+            '{type}' => isset(self::TYPES[$expected]) ? Texts::t(mb_strtolower(self::TYPES[$expected])) : mb_strtolower($expected),
             '{value}' => implode('", "', array_slice($invalid, 0, 3)),
         ]));
     }

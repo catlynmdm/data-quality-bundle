@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Catlyn\DataQualityBundle\Rule\Type;
 
+use Catlyn\DataQualityBundle\I18n\Texts;
 use Catlyn\DataQualityBundle\Rule\AbstractRuleType;
 use Catlyn\DataQualityBundle\Rule\OptionField;
 use Catlyn\DataQualityBundle\Rule\RuleContext;
@@ -49,9 +50,9 @@ final class NumericRangeRule extends AbstractRuleType
         $min = $options['min'] ?? null;
         $max = $options['max'] ?? null;
         if (!is_numeric($min) && !is_numeric($max)) {
-            $errors['min'] = 'Set a minimum, a maximum or both.';
+            $errors['min'] = Texts::t('Set a minimum, a maximum or both.');
         } elseif (is_numeric($min) && is_numeric($max) && (float) $min > (float) $max) {
-            $errors['max'] = 'Maximum must be greater than or equal to minimum.';
+            $errors['max'] = Texts::t('Maximum must be greater than or equal to minimum.');
         }
 
         return $errors;
@@ -90,13 +91,15 @@ final class NumericRangeRule extends AbstractRuleType
     private static function describe(?float $min, ?float $max, bool $exclusive): string
     {
         if ($min !== null && $max !== null) {
-            return $exclusive ? sprintf('between %s and %s (exclusive)', self::fmt($min), self::fmt($max)) : sprintf('between %s and %s', self::fmt($min), self::fmt($max));
+            $params = ['{min}' => self::fmt($min), '{max}' => self::fmt($max)];
+
+            return $exclusive ? Texts::t('between {min} and {max} (exclusive)', $params) : Texts::t('between {min} and {max}', $params);
         }
         if ($min !== null) {
-            return ($exclusive ? 'greater than ' : 'at least ').self::fmt($min);
+            return $exclusive ? Texts::t('greater than {min}', ['{min}' => self::fmt($min)]) : Texts::t('at least {min}', ['{min}' => self::fmt($min)]);
         }
 
-        return ($exclusive ? 'less than ' : 'at most ').self::fmt((float) $max);
+        return $exclusive ? Texts::t('less than {max}', ['{max}' => self::fmt((float) $max)]) : Texts::t('at most {max}', ['{max}' => self::fmt((float) $max)]);
     }
 
     private static function fmt(float $n): string

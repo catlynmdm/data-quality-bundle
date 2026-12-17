@@ -39,6 +39,7 @@ Completeness tells you whether a field is filled. This bundle also checks whethe
 | ✅ | **16 rule types** | Required, data type, enum, alphanumeric, regex, length, ranges, GTIN/EAN, relations, images, conditional, compare, unique, custom PHP |
 | ✅ | **Weights in percent** | Each rule shows its share of the score; one click scales all weights to 100 |
 | ✅ | **Per language** | Localized fields are checked per language, with a score for each |
+| ✅ | **In four languages** | The app speaks English, German, French and Italian, following the user's Catlyn language; class and field names use the admin translations |
 | ✅ | **Publish gate** | Blocking rules and a minimum score stop incomplete objects from going live |
 | ✅ | **Both UIs** | Main menu and object tab in the classic `/admin`, iframe and JSON API for the new frontend |
 | ✅ | **Big catalogs** | Stored scores, batched recalculation through Symfony Messenger, indexed report tables |

@@ -6,6 +6,7 @@ namespace Catlyn\DataQualityBundle\Controller;
 
 use Catlyn\DataQualityBundle\Engine\QualityEvaluator;
 use Catlyn\DataQualityBundle\Field\FieldCatalog;
+use Catlyn\DataQualityBundle\I18n\Texts;
 use Catlyn\DataQualityBundle\Model\Profile;
 use Catlyn\DataQualityBundle\Repository\ProfileRepository;
 use Catlyn\DataQualityBundle\Repository\ScoreRepository;
@@ -52,7 +53,7 @@ class ProfileController extends AbstractController
             unset($row['rules']);
             $row['ruleCount'] = count($p->rules);
             $row['activeRuleCount'] = count($p->getActiveRules());
-            $row['className'] = $class ? ($class->getTitle() ?: $class->getName()) : null;
+            $row['className'] = $class ? Texts::label((string) ($class->getTitle() ?: $class->getName())) : null;
             $row['classMissing'] = $class === null;
             $row['stats'] = $stats[$p->id] ?? ['objects' => 0, 'avgScore' => null, 'passing' => 0, 'stale' => 0];
             $out[] = $row;
@@ -111,7 +112,7 @@ class ProfileController extends AbstractController
         $source = $this->profileOr404($this->profiles, $id);
         $name = trim((string) ($this->body($request)['name'] ?? ''));
         if ($name === '' || mb_strlen($name) > 190) {
-            throw new ValidationFailed(['name' => 'Give the copy a name (190 characters at most).']);
+            throw new ValidationFailed(['name' => Texts::t('Give the copy a name (190 characters at most).')]);
         }
         $copy = $this->manager->duplicateProfile($source, $name);
 
@@ -172,7 +173,7 @@ class ProfileController extends AbstractController
         $ids = array_map('intval', (array) ($this->body($request)['ids'] ?? []));
         $known = array_map(static fn ($r) => (int) $r->id, $profile->rules);
         if (count($ids) !== count($known) || array_diff($known, $ids)) {
-            throw new ValidationFailed(['ids' => 'The rule list changed in the meantime. Reload the page and try again.']);
+            throw new ValidationFailed(['ids' => Texts::t('The rule list changed in the meantime. Reload the page and try again.')]);
         }
         $this->manager->reorder($profile, $ids);
 
@@ -199,10 +200,10 @@ class ProfileController extends AbstractController
 
         $object = Concrete::getById((int) ($data['objectId'] ?? 0));
         if (!$object instanceof Concrete || (string) $object->getClassId() !== $profile->classId) {
-            throw new ValidationFailed(['objectId' => 'Pick an object of the profile\'s class to test with.']);
+            throw new ValidationFailed(['objectId' => Texts::t('Pick an object of the profile\'s class to test with.')]);
         }
         if (!$object->isAllowed('view', $this->user->getUser())) {
-            throw new ValidationFailed(['objectId' => 'You don\'t have access to this object. Pick another one.']);
+            throw new ValidationFailed(['objectId' => Texts::t('You don\'t have access to this object. Pick another one.')]);
         }
 
         return $this->json([
@@ -218,7 +219,7 @@ class ProfileController extends AbstractController
         $this->user->requireManage();
         $profile = $this->profileOr404($this->profiles, $id);
         if (!$profile->active) {
-            throw new ValidationFailed(['profile' => 'Turn the profile on before calculating scores.']);
+            throw new ValidationFailed(['profile' => Texts::t('Turn the profile on before calculating scores.')]);
         }
         $onlyStale = (bool) ($this->body($request)['onlyStale'] ?? false);
         $total = $this->scores->countObjectsForClass($profile->classId);
@@ -248,7 +249,7 @@ class ProfileController extends AbstractController
     {
         $data = $profile->toArray();
         $class = ClassDefinition::getById($profile->classId);
-        $data['className'] = $class ? ($class->getTitle() ?: $class->getName()) : null;
+        $data['className'] = $class ? Texts::label((string) ($class->getTitle() ?: $class->getName())) : null;
         $data['classMissing'] = $class === null;
         $total = $profile->getTotalWeight();
         foreach ($profile->rules as $i => $rule) {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Catlyn\DataQualityBundle\Controller;
 
 use Catlyn\DataQualityBundle\CatlynDataQualityBundle;
+use Catlyn\DataQualityBundle\I18n\LocaleResolver;
 use Catlyn\DataQualityBundle\Security\CsrfGuard;
 use Catlyn\DataQualityBundle\Security\UserContext;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -21,6 +22,7 @@ class AppController extends AbstractController
     public function __construct(
         private readonly UserContext $user,
         private readonly CsrfGuard $csrf,
+        private readonly LocaleResolver $locales,
         #[Autowire('%catlyn_data_quality.object_url_template%')] private readonly ?string $objectUrlTemplate,
     ) {
     }
@@ -42,6 +44,8 @@ class AppController extends AbstractController
         $user = $this->user->requireView();
         $embed = $request->query->getBoolean('embed') || $mode === 'object';
         $theme = in_array($request->query->get('theme'), ['light', 'dark'], true) ? $request->query->get('theme') : 'auto';
+        // ?lang= from the workspace iframe, else the user's language, else the browser's, else English
+        $lang = $this->locales->resolve($request);
 
         $boot = [
             'mode' => $mode,
@@ -53,12 +57,14 @@ class AppController extends AbstractController
             'user' => ['name' => $user->getName(), 'canManage' => $this->user->canManage()],
             'objectUrlTemplate' => $this->objectUrlTemplate,
             'version' => CatlynDataQualityBundle::assetVersion(),
+            'lang' => $lang,
         ];
 
         $response = $this->render('@CatlynDataQuality/app.html.twig', [
             'boot' => $boot,
             'embed' => $embed,
             'theme' => $theme,
+            'lang' => $lang,
             'version' => $boot['version'],
         ]);
         $response->headers->set('Cache-Control', 'no-store');

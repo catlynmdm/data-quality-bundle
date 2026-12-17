@@ -6,6 +6,7 @@ namespace Catlyn\DataQualityBundle\Service;
 
 use Catlyn\DataQualityBundle\Field\FieldCatalog;
 use Catlyn\DataQualityBundle\Field\FieldPath;
+use Catlyn\DataQualityBundle\I18n\Texts;
 use Catlyn\DataQualityBundle\Model\Profile;
 use Catlyn\DataQualityBundle\Model\Rule;
 use Catlyn\DataQualityBundle\Repository\AuditLog;
@@ -41,23 +42,23 @@ class ProfileManager
         $errors = [];
         $name = trim(self::text($data['name'] ?? $profile->name));
         if ($name === '') {
-            $errors['name'] = 'Give the profile a name, for example "Web shop" or "Amazon".';
+            $errors['name'] = Texts::t('Give the profile a name, for example "Web shop" or "Amazon".');
         } elseif (mb_strlen($name) > 190) {
-            $errors['name'] = 'Use a shorter name (190 characters at most).';
+            $errors['name'] = Texts::t('Use a shorter name (190 characters at most).');
         }
 
         $classId = self::text($data['classId'] ?? $profile->classId);
         if ($isNew || $classId !== $profile->classId) {
             if (!$isNew && $profile->rules) {
-                $errors['classId'] = 'The class can\'t change once rules exist. Create a new profile instead.';
+                $errors['classId'] = Texts::t('The class can\'t change once rules exist. Create a new profile instead.');
             } elseif ($classId === '' || !ClassDefinition::getById($classId)) {
-                $errors['classId'] = 'Choose the class this profile checks.';
+                $errors['classId'] = Texts::t('Choose the class this profile checks.');
             }
         }
 
         // export and import match profiles by class and name, so two with the same name would overwrite each other
         if (!isset($errors['name']) && !isset($errors['classId']) && $this->nameTaken($classId, $name, $profile->id)) {
-            $errors['name'] = 'Another profile of this class already has this name. Choose a different one.';
+            $errors['name'] = Texts::t('Another profile of this class already has this name. Choose a different one.');
         }
 
         $locales = array_key_exists('locales', $data)
@@ -65,7 +66,7 @@ class ProfileManager
             : $profile->locales;
         $unknown = array_diff($locales, Tool::getValidLanguages());
         if ($unknown) {
-            $errors['locales'] = sprintf('These languages are not set up in the system: %s.', implode(', ', $unknown));
+            $errors['locales'] = Texts::t('These languages are not set up in the system: {languages}.', ['{languages}' => implode(', ', $unknown)]);
         }
 
         $pass = $profile->passThreshold;
@@ -73,7 +74,7 @@ class ProfileManager
             $pass = is_numeric($data['passThreshold']) ? (float) $data['passThreshold'] : \NAN;
         }
         if (!($pass >= 0 && $pass <= 100)) {
-            $errors['passThreshold'] = 'The passing score must be a number between 0 and 100.';
+            $errors['passThreshold'] = Texts::t('The passing score must be a number between 0 and 100.');
         }
         $publish = $profile->publishThreshold;
         if (array_key_exists('publishThreshold', $data)) {
@@ -81,7 +82,7 @@ class ProfileManager
             $publish = ($raw === null || $raw === '') ? null : (is_numeric($raw) ? (float) $raw : \NAN);
         }
         if ($publish !== null && !($publish >= 0 && $publish <= 100)) {
-            $errors['publishThreshold'] = 'The publishing score must be a number between 0 and 100.';
+            $errors['publishThreshold'] = Texts::t('The publishing score must be a number between 0 and 100.');
         }
 
         if ($errors) {
@@ -118,7 +119,7 @@ class ProfileManager
     public function duplicateProfile(Profile $source, string $name): Profile
     {
         if ($this->nameTaken($source->classId, $name, null)) {
-            throw new ValidationFailed(['name' => 'Another profile of this class already has this name. Choose a different one.']);
+            throw new ValidationFailed(['name' => Texts::t('Another profile of this class already has this name. Choose a different one.')]);
         }
 
         return $this->db->transactional(function () use ($source, $name): Profile {
@@ -149,21 +150,21 @@ class ProfileManager
 
         $type = $this->types->get($draft->type);
         if ($type === null) {
-            $errors['type'] = 'Choose what this rule should check.';
+            $errors['type'] = Texts::t('Choose what this rule should check.');
         }
         if ($draft->name === '') {
             $draft->name = $this->defaultName($profile, $draft);
         }
         if (mb_strlen($draft->name) > 190) {
-            $errors['name'] = 'Use a shorter name (190 characters at most).';
+            $errors['name'] = Texts::t('Use a shorter name (190 characters at most).');
         }
 
         if ($draft->fieldPath !== '') {
             if (!FieldPath::isValidSyntax($draft->fieldPath) || $this->catalog->get($profile->classId, $draft->fieldPath) === null) {
-                $errors['fieldPath'] = 'This field does not exist in the class. Pick it from the list.';
+                $errors['fieldPath'] = Texts::t('This field does not exist in the class. Pick it from the list.');
             }
         } elseif ($type && $type->requiresField()) {
-            $errors['fieldPath'] = 'Choose the field to check.';
+            $errors['fieldPath'] = Texts::t('Choose the field to check.');
         }
 
         if ($type) {
@@ -174,23 +175,23 @@ class ProfileManager
             foreach ($type->getOptionFields() as $field) {
                 $value = $draft->options[$field->name] ?? '';
                 if ($field->type === OptionField::FIELD && is_string($value) && $value !== '' && $this->catalog->get($profile->classId, $value) === null) {
-                    $errors['options.'.$field->name] = 'This field does not exist in the class. Pick it from the list.';
+                    $errors['options.'.$field->name] = Texts::t('This field does not exist in the class. Pick it from the list.');
                 }
             }
         }
 
         if (!is_finite($draft->weight) || $draft->weight <= 0 || $draft->weight > 1000) {
-            $errors['weight'] = 'Weight must be more than 0 and at most 1000.';
+            $errors['weight'] = Texts::t('Weight must be more than 0 and at most 1000.');
         }
         if (!in_array($draft->localeScope, [Rule::SCOPE_AUTO, Rule::SCOPE_EACH, Rule::SCOPE_NONE], true)) {
-            $errors['localeScope'] = 'Choose how languages are checked.';
+            $errors['localeScope'] = Texts::t('Choose how languages are checked.');
         }
         $unknown = array_diff($draft->locales, Tool::getValidLanguages());
         if ($unknown) {
-            $errors['locales'] = sprintf('These languages are not set up in the system: %s.', implode(', ', $unknown));
+            $errors['locales'] = Texts::t('These languages are not set up in the system: {languages}.', ['{languages}' => implode(', ', $unknown)]);
         }
         if ($draft->message !== null && mb_strlen($draft->message) > 500) {
-            $errors['message'] = 'Keep the message under 500 characters.';
+            $errors['message'] = Texts::t('Keep the message under 500 characters.');
         }
 
         if ($errors) {
@@ -221,7 +222,7 @@ class ProfileManager
             $errors = [];
             foreach ($rules as $i => $data) {
                 if (!is_array($data)) {
-                    $errors["rules.$i"] = 'This rule is not readable. Each rule must be an object with a type and a field.';
+                    $errors["rules.$i"] = Texts::t('This rule is not readable. Each rule must be an object with a type and a field.');
                     continue;
                 }
                 try {
@@ -270,7 +271,7 @@ class ProfileManager
         $type = $this->types->get($rule->type);
         $label = $rule->fieldPath !== '' ? $this->catalog->label($profile->classId, $rule->fieldPath) : '';
 
-        return trim($label.' – '.($type?->getLabel() ?? $rule->type), ' –');
+        return trim($label.' – '.Texts::t($type?->getLabel() ?? $rule->type), ' –');
     }
 
     /** Keep only declared options and cast them to their declared types. */

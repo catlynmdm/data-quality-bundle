@@ -1,24 +1,33 @@
+{%- set texts = {
+    en: {title: 'Data Quality · Catlyn', skip: 'Skip to content', loading: 'Loading Data Quality…', noscript: 'Data Quality needs JavaScript. Turn it on in your browser and reload the page.'},
+    de: {title: 'Data Quality · Catlyn', skip: 'Zum Inhalt springen', loading: 'Data Quality wird geladen…', noscript: 'Data Quality benötigt JavaScript. Aktivieren Sie es in Ihrem Browser und laden Sie die Seite neu.'},
+    fr: {title: 'Data Quality · Catlyn', skip: 'Aller au contenu', loading: 'Chargement de Data Quality…', noscript: 'Data Quality nécessite JavaScript. Activez-le dans votre navigateur et rechargez la page.'},
+    it: {title: 'Data Quality · Catlyn', skip: 'Vai al contenuto', loading: 'Caricamento di Data Quality…', noscript: 'Data Quality richiede JavaScript. Lo attivi nel browser e ricarichi la pagina.'},
+} -%}
+{%- set lang = lang|default('en') in texts|keys ? lang|default('en') : 'en' -%}
+{%- set text = texts[lang] -%}
 <!DOCTYPE html>
-<html lang="en" data-theme="{{ theme }}">
+<html lang="{{ lang }}" data-theme="{{ theme }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
-    <title>Data Quality · Catlyn</title>
+    <title>{{ text.title }}</title>
     <link rel="stylesheet" href="{{ asset('bundles/catlyndataquality/vendor/inter/inter.css') }}?v={{ version }}">
     <link rel="stylesheet" href="{{ asset('bundles/catlyndataquality/css/app.css') }}?v={{ version }}">
 </head>
 <body class="dq{{ embed ? ' dq--embed' : '' }}">
-    <a class="dq-skip" href="#dq-main">Skip to content</a>
+    <a class="dq-skip" href="#dq-main">{{ text.skip }}</a>
     <div id="dq-app">
         <div class="dq-boot" role="status">
             <span class="dq-spinner" aria-hidden="true"></span>
-            <span>Loading Data Quality…</span>
+            <span>{{ text.loading }}</span>
         </div>
     </div>
     <div id="dq-toasts" class="dq-toasts" role="status" aria-live="polite"></div>
-    <noscript><p class="dq-noscript">Data Quality needs JavaScript. Turn it on in your browser and reload the page.</p></noscript>
+    <noscript><p class="dq-noscript">{{ text.noscript }}</p></noscript>
     <script type="application/json" id="dq-boot">{{ boot|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT') b-or constant('JSON_UNESCAPED_SLASHES'))|raw }}</script>
+    <script src="{{ asset('bundles/catlyndataquality/js/i18n.js') }}?v={{ version }}" defer></script>
     <script src="{{ asset('bundles/catlyndataquality/js/app.js') }}?v={{ version }}" defer></script>
 </body>
 </html>

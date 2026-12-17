@@ -19,6 +19,22 @@ catlyn.dataQuality.classicAdmin = Class.create({
         return catlyn.globalmanager.get('user');
     },
 
+    // Texts come from js/i18n.js (loaded just before this file), in the admin user's language.
+    i18n: function () {
+        if (!this.texts) {
+            var user = this.user();
+            var lang = (user && user.language) || (catlyn.settings && catlyn.settings.language) || 'en';
+            this.texts = window.CatlynDataQualityI18n
+                ? window.CatlynDataQualityI18n.create(lang)
+                : {lang: 'en', t: function (key) { return key; }};
+        }
+        return this.texts;
+    },
+
+    t: function (key) {
+        return this.i18n().t(key);
+    },
+
     canView: function () {
         var user = this.user();
         return !!(user && (user.admin || user.isAllowed('catlyn_dq_view') || user.isAllowed('catlyn_dq_manage')));
@@ -26,8 +42,8 @@ catlyn.dataQuality.classicAdmin = Class.create({
 
     open: function (page) {
         var id = 'catlyn_dq_' + page.replace(/\W+/g, '_');
-        var src = this.base + '?embed=1#/' + page;
-        catlyn.helpers.openGenericIframeWindow(id, src, 'catlyn_dq_nav_icon', 'Data Quality');
+        var src = this.base + '?embed=1&lang=' + encodeURIComponent(this.i18n().lang) + '#/' + page;
+        catlyn.helpers.openGenericIframeWindow(id, src, 'catlyn_dq_nav_icon', this.t('app.name'));
     },
 
     onMenu: function (e) {
@@ -37,18 +53,18 @@ catlyn.dataQuality.classicAdmin = Class.create({
         }
         var canManage = this.user().admin || this.user().isAllowed('catlyn_dq_manage');
         var items = [
-            {text: 'Overview', iconCls: 'catlyn_dq_nav_icon', handler: this.open.bind(this, 'overview')},
-            {text: 'Quality profiles', iconCls: 'catlyn_dq_nav_icon_rules', handler: this.open.bind(this, 'profiles')},
-            {text: 'Objects and scores', iconCls: 'catlyn_dq_nav_icon_objects', handler: this.open.bind(this, 'objects')},
-            {text: 'Change history', iconCls: 'catlyn_dq_nav_icon_history', handler: this.open.bind(this, 'history')}
+            {text: this.t('nav.overview'), iconCls: 'catlyn_dq_nav_icon', handler: this.open.bind(this, 'overview')},
+            {text: this.t('classic.profiles'), iconCls: 'catlyn_dq_nav_icon_rules', handler: this.open.bind(this, 'profiles')},
+            {text: this.t('classic.objects'), iconCls: 'catlyn_dq_nav_icon_objects', handler: this.open.bind(this, 'objects')},
+            {text: this.t('nav.history'), iconCls: 'catlyn_dq_nav_icon_history', handler: this.open.bind(this, 'history')}
         ];
         if (canManage) {
             items.push('-');
-            items.push({text: 'Import and export', iconCls: 'catlyn_dq_nav_icon_transfer', handler: this.open.bind(this, 'transfer')});
+            items.push({text: this.t('classic.transfer'), iconCls: 'catlyn_dq_nav_icon_transfer', handler: this.open.bind(this, 'transfer')});
         }
 
         menu.catlynDataQuality = {
-            label: 'Data Quality',
+            label: this.t('app.name'),
             iconCls: 'catlyn_dq_main_icon',
             priority: 45,
             items: items,
@@ -99,17 +115,18 @@ catlyn.dataQuality.classicAdmin = Class.create({
                 return;
             }
             var frameId = 'catlyn_dq_frame_' + object.id;
+            var frameTitle = Ext.util.Format.htmlEncode(this.t('classic.frameTitle'));
             var tab = new Ext.Panel({
-                title: 'Data Quality',
+                title: this.t('app.name'),
                 iconCls: 'catlyn_dq_nav_icon',
                 border: false,
                 layout: 'fit',
-                html: '<iframe id="' + frameId + '" class="catlyn-dq-frame" title="Data quality for this object"></iframe>',
+                html: '<iframe id="' + frameId + '" class="catlyn-dq-frame" title="' + frameTitle + '"></iframe>',
                 listeners: {
                     activate: function () {
                         var frame = document.getElementById(frameId);
                         if (frame && !frame.getAttribute('src')) {
-                            frame.setAttribute('src', this.base + '/object/' + encodeURIComponent(object.id) + '?embed=1');
+                            frame.setAttribute('src', this.base + '/object/' + encodeURIComponent(object.id) + '?embed=1&lang=' + encodeURIComponent(this.i18n().lang));
                         }
                     }.bind(this)
                 }

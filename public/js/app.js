@@ -10,6 +10,13 @@
     var BOOT = JSON.parse(bootEl.textContent || '{}');
     var CAN_MANAGE = !!(BOOT.user && BOOT.user.canManage);
 
+    // Texts live in i18n.js; the server picks the language (workspace ?lang=, user, browser).
+    var I18N = window.CatlynDataQualityI18n.create(BOOT.lang || document.documentElement.lang);
+    var LANG = I18N.lang;
+    var LOCALE = I18N.locale;
+    var t = I18N.t;
+    var tn = I18N.tn;
+
     /* ------------------------------------------------------------------ DOM helpers */
 
     // Small hyperscript helper. Text always goes in as text nodes, never as HTML.
@@ -125,53 +132,67 @@
 
     /* ------------------------------------------------------------------ formatting */
 
+    function numberFormat(digits) {
+        try {
+            return new Intl.NumberFormat(LOCALE, { maximumFractionDigits: digits, useGrouping: false });
+        } catch (e) {
+            return { format: function (n) { return String(n); } };
+        }
+    }
+    var SCORE_FMT = numberFormat(1);
+    var WEIGHT_FMT = numberFormat(2);
+
     function fmtScore(v) {
         if (v === null || v === undefined || isNaN(v)) {
             return '–';
         }
-        var n = Math.round(Number(v) * 10) / 10;
-        return (n % 1 === 0 ? n.toFixed(0) : n.toFixed(1));
+        return SCORE_FMT.format(Math.round(Number(v) * 10) / 10);
     }
 
     function fmtNumber(v) {
-        return Number(v || 0).toLocaleString();
+        return Number(v || 0).toLocaleString(LOCALE);
     }
 
     function fmtWeight(v) {
-        var n = Math.round(Number(v) * 100) / 100;
-        return String(n);
+        return WEIGHT_FMT.format(Math.round(Number(v) * 100) / 100);
+    }
+
+    // Snapshot days stay ISO dates (2026-12-01): unambiguous in every language.
+    function fmtDay(day) {
+        return String(day);
+    }
+
+    // "85%" in English, "85 %" in German and French
+    function fmtPct(v) {
+        return t('fmt.percent', { value: typeof v === 'number' ? fmtScore(v) : v });
     }
 
     function fmtDate(ts) {
         if (!ts) {
-            return 'never';
+            return t('time.never');
         }
         var d = new Date(ts * 1000);
         var diff = (Date.now() - d.getTime()) / 1000;
-        if (diff < 60) { return 'just now'; }
-        if (diff < 3600) { return Math.floor(diff / 60) + ' min ago'; }
-        if (diff < 86400) { return Math.floor(diff / 3600) + ' h ago'; }
-        if (diff < 86400 * 7) { return Math.floor(diff / 86400) + ' d ago'; }
-        return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+        if (diff < 60) { return t('time.justNow'); }
+        if (diff < 3600) { return t('time.minutesAgo', { n: Math.floor(diff / 60) }); }
+        if (diff < 86400) { return t('time.hoursAgo', { n: Math.floor(diff / 3600) }); }
+        if (diff < 86400 * 7) { return t('time.daysAgo', { n: Math.floor(diff / 86400) }); }
+        return d.toLocaleDateString(LOCALE, { year: 'numeric', month: 'short', day: 'numeric' });
     }
 
     function fmtDateTime(ts) {
-        return ts ? new Date(ts * 1000).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '–';
+        return ts ? new Date(ts * 1000).toLocaleString(LOCALE, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '–';
     }
 
     // Score bands are always shown with a word next to the colour.
     function band(score, threshold) {
         if (score === null || score === undefined) {
-            return { key: 'none', label: 'Not scored' };
+            return { key: 'none', label: t('band.none') };
         }
-        if (score >= 100) { return { key: 'complete', label: 'Complete' }; }
-        if (score >= (threshold || 80)) { return { key: 'good', label: 'Good' }; }
-        if (score >= 50) { return { key: 'fair', label: 'Fair' }; }
-        return { key: 'poor', label: 'Poor' };
-    }
-
-    function plural(n, one, many) {
-        return fmtNumber(n) + ' ' + (Number(n) === 1 ? one : (many || one + 's'));
+        if (score >= 100) { return { key: 'complete', label: t('band.complete') }; }
+        if (score >= (threshold || 80)) { return { key: 'good', label: t('band.good') }; }
+        if (score >= 50) { return { key: 'fair', label: t('band.fair') }; }
+        return { key: 'poor', label: t('band.poor') };
     }
 
     /* ------------------------------------------------------------------ API */
@@ -200,7 +221,7 @@
     }
 
     function api(method, path, body, query) {
-        var headers = { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' };
+        var headers = { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-Catlyn-DQ-Lang': LANG };
         if (method !== 'GET') {
             headers['Content-Type'] = 'application/json';
             headers['X-Catlyn-DQ-Token'] = BOOT.csrf;
@@ -228,15 +249,15 @@
                 return data;
             });
         }, function () {
-            throw new ApiError(0, 'Could not reach the server. Check your connection and try again.');
+            throw new ApiError(0, t('api.offline'));
         });
     }
 
     function messageForStatus(status) {
-        if (status === 401) { return 'Your session ended. Log in again and reload this page.'; }
-        if (status === 403) { return 'You don\'t have permission to do this.'; }
-        if (status === 404) { return 'This item no longer exists. Reload the page.'; }
-        return 'Something went wrong on the server. Try again in a moment.';
+        if (status === 401) { return t('api.sessionEnded'); }
+        if (status === 403) { return t('api.forbidden'); }
+        if (status === 404) { return t('api.notFound'); }
+        return t('api.serverError');
     }
 
     var metaPromise = null;
@@ -264,7 +285,7 @@
         var el = h('div', { class: 'dq-toast dq-toast--' + (kind || 'success') },
             icon(kind === 'error' ? 'alert' : (kind === 'info' ? 'info' : 'check')),
             h('span', { text: message }),
-            h('button', { type: 'button', class: 'dq-toast__close', 'aria-label': 'Dismiss', onclick: function () { el.remove(); } }, icon('x')));
+            h('button', { type: 'button', class: 'dq-toast__close', 'aria-label': t('common.dismiss'), onclick: function () { el.remove(); } }, icon('x')));
         toastHost.appendChild(el);
         setTimeout(function () { el.classList.add('is-leaving'); setTimeout(function () { el.remove(); }, 250); }, kind === 'error' ? 8000 : 4000);
     }
@@ -273,13 +294,13 @@
         return h('div', { class: 'dq-alert dq-alert--danger', role: 'alert' },
             icon('alert'),
             h('div', { class: 'dq-alert__body' },
-                h('strong', { text: 'This didn\'t load' }),
+                h('strong', { text: t('error.didNotLoad') }),
                 h('p', { text: err && err.message ? err.message : String(err) })),
-            retry ? h('button', { type: 'button', class: 'dq-btn dq-btn--sm', onclick: retry }, 'Try again') : null);
+            retry ? h('button', { type: 'button', class: 'dq-btn dq-btn--sm', onclick: retry }, t('common.tryAgain')) : null);
     }
 
     function loading(label) {
-        return h('div', { class: 'dq-loading', role: 'status' }, h('span', { class: 'dq-spinner', 'aria-hidden': 'true' }), h('span', { text: label || 'Loading…' }));
+        return h('div', { class: 'dq-loading', role: 'status' }, h('span', { class: 'dq-spinner', 'aria-hidden': 'true' }), h('span', { text: label || t('common.loading') }));
     }
 
     function emptyState(opts) {
@@ -323,7 +344,7 @@
         dlg.addEventListener('cancel', function (e) { e.preventDefault(); close(false); });
         dlg.appendChild(h('div', { class: 'dq-dialog__head' },
             h('h2', { id: titleId, text: opts.title }),
-            h('button', { type: 'button', class: 'dq-iconbtn', 'aria-label': 'Close', onclick: function () { close(false); } }, icon('x'))));
+            h('button', { type: 'button', class: 'dq-iconbtn', 'aria-label': t('common.close'), onclick: function () { close(false); } }, icon('x'))));
         var body = h('div', { class: 'dq-dialog__body' });
         var foot = h('div', { class: 'dq-dialog__foot' });
         dlg.appendChild(body);
@@ -339,18 +360,18 @@
             var m = modal({ title: opts.title, onClose: resolve });
             append(m.body, h('p', { class: 'dq-dialog__text', text: opts.text }));
             var input = null;
-            var ok = h('button', { type: 'button', class: 'dq-btn ' + (opts.danger ? 'dq-btn--danger' : 'dq-btn--primary'), text: opts.confirmLabel || 'Confirm' });
+            var ok = h('button', { type: 'button', class: 'dq-btn ' + (opts.danger ? 'dq-btn--danger' : 'dq-btn--primary'), text: opts.confirmLabel || t('common.confirm') });
             if (opts.typeToConfirm) {
                 var id = nextId('confirm');
                 input = h('input', { id: id, class: 'dq-input', type: 'text', autocomplete: 'off', spellcheck: 'false' });
                 append(m.body, h('div', { class: 'dq-field' },
-                    h('label', { for: id, class: 'dq-label' }, 'Type ', h('strong', { text: opts.typeToConfirm }), ' to confirm'),
+                    h('label', { for: id, class: 'dq-label' }, t('confirm.typeBefore'), h('strong', { text: opts.typeToConfirm }), t('confirm.typeAfter')),
                     input));
                 ok.disabled = true;
                 input.addEventListener('input', function () { ok.disabled = input.value.trim() !== opts.typeToConfirm; });
             }
             ok.addEventListener('click', function () { m.close(true); });
-            append(m.foot, [h('button', { type: 'button', class: 'dq-btn', text: 'Cancel', onclick: function () { m.close(false); } }), ok]);
+            append(m.foot, [h('button', { type: 'button', class: 'dq-btn', text: t('common.cancel'), onclick: function () { m.close(false); } }), ok]);
             (input || ok).focus();
         });
     }
@@ -373,7 +394,7 @@
         api.subtitle = h('p', { class: 'dq-drawer__sub', text: opts.subtitle || '' });
         panel.appendChild(h('div', { class: 'dq-drawer__head' },
             h('div', null, api.title, api.subtitle),
-            h('button', { type: 'button', class: 'dq-iconbtn', 'aria-label': 'Close', onclick: api.close }, icon('x'))));
+            h('button', { type: 'button', class: 'dq-iconbtn', 'aria-label': t('common.close'), onclick: api.close }, icon('x'))));
         api.body = h('div', { class: 'dq-drawer__body' });
         api.foot = h('div', { class: 'dq-drawer__foot' });
         panel.appendChild(api.body);
@@ -399,7 +420,7 @@
         control.setAttribute('aria-describedby', describedBy.join(' '));
         var err = h('p', { id: errId, class: 'dq-error', hidden: true });
         var wrap = h('div', { class: 'dq-field' + (opts.inline ? ' dq-field--inline' : ''), dataset: { field: opts.name || '' } },
-            opts.label ? h('label', { for: id, class: 'dq-label' }, opts.label, opts.required ? h('span', { class: 'dq-req', 'aria-hidden': 'true', text: ' *' }) : (opts.optional ? h('span', { class: 'dq-optional', text: ' (optional)' }) : null)) : null,
+            opts.label ? h('label', { for: id, class: 'dq-label' }, opts.label, opts.required ? h('span', { class: 'dq-req', 'aria-hidden': 'true', text: ' *' }) : (opts.optional ? h('span', { class: 'dq-optional', text: t('form.optional') }) : null)) : null,
             control,
             opts.help ? h('p', { id: helpId, class: 'dq-help', text: opts.help }) : null,
             err);
@@ -472,12 +493,12 @@
     }
 
     function debounce(fn, ms) {
-        var t = null;
+        var timer = null;
         return function () {
             var args = arguments;
             var self = this;
-            clearTimeout(t);
-            t = setTimeout(function () { fn.apply(self, args); }, ms);
+            clearTimeout(timer);
+            timer = setTimeout(function () { fn.apply(self, args); }, ms);
         };
     }
 
@@ -566,23 +587,23 @@
     /* ------------------------------------------------------------------ shell */
 
     var NAV = [
-        { path: '/overview', label: 'Overview', icon: 'gauge' },
-        { path: '/profiles', label: 'Profiles & rules', icon: 'list' },
-        { path: '/objects', label: 'Objects', icon: 'box' },
-        { path: '/history', label: 'Change history', icon: 'history' },
-        { path: '/transfer', label: 'Import & export', icon: 'swap' }
+        { path: '/overview', label: t('nav.overview'), icon: 'gauge' },
+        { path: '/profiles', label: t('nav.profiles'), icon: 'list' },
+        { path: '/objects', label: t('nav.objects'), icon: 'box' },
+        { path: '/history', label: t('nav.history'), icon: 'history' },
+        { path: '/transfer', label: t('nav.transfer'), icon: 'swap' }
     ];
 
     var mainEl = null;
 
     function renderShell() {
         clear(root);
-        var nav = h('nav', { class: 'dq-tabs', 'aria-label': 'Data Quality sections' });
+        var nav = h('nav', { class: 'dq-tabs', 'aria-label': t('nav.sections') });
         NAV.forEach(function (item) {
             nav.appendChild(h('a', { href: '#' + item.path, dataset: { path: item.path } }, icon(item.icon), h('span', { text: item.label })));
         });
         var top = h('header', { class: 'dq-topbar' },
-            h('div', { class: 'dq-brand' }, logo(), h('span', { text: 'Data Quality' })),
+            h('div', { class: 'dq-brand' }, logo(), h('span', { text: t('app.name') })),
             nav,
             h('div', { class: 'dq-topbar__user', text: BOOT.user ? BOOT.user.name : '' }));
         mainEl = h('main', { id: 'dq-main', class: 'dq-page', tabindex: '-1' });
@@ -681,22 +702,20 @@
 
     function profilePicker(profiles, current, onChange) {
         var sel = select(profiles.map(function (p) {
-            return { value: p.id, label: p.name + (p.className ? ' · ' + p.className : '') + (p.active ? '' : ' (off)') };
-        }), current ? current.id : '', { 'aria-label': 'Quality profile' });
+            return { value: p.id, label: p.name + (p.className ? ' · ' + p.className : '') + (p.active ? '' : t('picker.off')) };
+        }), current ? current.id : '', { 'aria-label': t('picker.aria') });
         sel.addEventListener('change', function () { onChange(parseInt(sel.value, 10)); });
-        return h('div', { class: 'dq-picker' }, h('span', { class: 'dq-picker__label', 'aria-hidden': 'true', text: 'Profile' }), sel);
+        return h('div', { class: 'dq-picker' }, h('span', { class: 'dq-picker__label', 'aria-hidden': 'true', text: t('picker.label') }), sel);
     }
 
     function noProfiles() {
         return [
-            pageHead('Data Quality', 'Score every product against weighted rules, find gaps fast and stop incomplete data from going live.'),
+            pageHead(t('app.name'), t('noProfiles.intro')),
             emptyState({
                 icon: 'inbox',
-                title: 'Create your first quality profile',
-                text: CAN_MANAGE
-                    ? 'A profile says what "good data" means for one class, for example your web shop or a marketplace. We suggest starter rules from your class setup, and you can fine-tune them later.'
-                    : 'Nobody has set up a quality profile yet. Ask a user with the "Data Quality: manage rules" permission to create one.',
-                actions: CAN_MANAGE ? h('a', { href: '#/profiles/new', class: 'dq-btn dq-btn--primary' }, icon('plus'), 'Create profile') : null
+                title: t('noProfiles.title'),
+                text: CAN_MANAGE ? t('noProfiles.textManage') : t('noProfiles.textView'),
+                actions: CAN_MANAGE ? h('a', { href: '#/profiles/new', class: 'dq-btn dq-btn--primary' }, icon('plus'), t('profile.create')) : null
             })
         ];
     }
@@ -704,11 +723,11 @@
     function runRecalculate(btn, profile, onlyStale) {
         return withBusy(btn, api('POST', '/profiles/' + profile.id + '/recalculate', { onlyStale: !!onlyStale })).then(function (r) {
             if (r.mode === 'queued') {
-                toast('Queued ' + plural(r.queued, 'object') + '. Scores update in the background while the worker runs.', 'info');
+                toast(t('recalc.queued', { objects: tn('n.objects', r.queued) }), 'info');
             } else if (r.failed) {
-                toast('Scored ' + plural(r.processed, 'object') + '. ' + plural(r.failed, 'object') + ' could not be scored; see the server log.', 'error');
+                toast(t('recalc.partly', { objects: tn('n.objects', r.processed), failed: tn('n.objects', r.failed) }), 'error');
             } else {
-                toast('Scored ' + plural(r.processed, 'object') + '.');
+                toast(t('recalc.done', { objects: tn('n.objects', r.processed) }));
             }
             return r;
         }).catch(function (e) { toast(e.message, 'error'); throw e; });
@@ -744,7 +763,7 @@
 
     function sparkline(points, width, height) {
         if (!points.length) {
-            return h('p', { class: 'dq-muted', text: 'The trend appears after the first daily snapshot. Snapshots are taken by the maintenance job and after every full calculation.' });
+            return h('p', { class: 'dq-muted', text: t('trend.empty') });
         }
         width = width || 520;
         height = height || 120;
@@ -757,8 +776,8 @@
         var last = points[points.length - 1].avgScore;
         var delta = Math.round((last - first) * 10) / 10;
         var summary = points.length === 1
-            ? 'Average score ' + fmtScore(last) + ' on ' + points[0].day + '.'
-            : 'Average score went from ' + fmtScore(first) + ' on ' + points[0].day + ' to ' + fmtScore(last) + ' on ' + points[points.length - 1].day + '.';
+            ? t('trend.single', { score: fmtScore(last), day: fmtDay(points[0].day) })
+            : t('trend.range', { from: fmtScore(first), fromDay: fmtDay(points[0].day), to: fmtScore(last), toDay: fmtDay(points[points.length - 1].day) });
         var chart = svg('svg', { viewBox: '0 0 ' + width + ' ' + height, class: 'dq-spark', preserveAspectRatio: 'none', role: 'img', 'aria-label': summary },
             svg('line', { x1: 0, x2: width, y1: height - pad - 0.8 * (height - pad * 2), y2: height - pad - 0.8 * (height - pad * 2), class: 'dq-spark__goal' }),
             svg('path', { d: area, class: 'dq-spark__area' }),
@@ -768,7 +787,7 @@
             h('div', { class: 'dq-trend__head' },
                 h('strong', { class: 'dq-trend__value', text: fmtScore(last) }),
                 points.length > 1 ? h('span', { class: 'dq-delta ' + (delta > 0 ? 'is-up' : (delta < 0 ? 'is-down' : '')) },
-                    icon(delta >= 0 ? 'up' : 'down'), (delta > 0 ? '+' : '') + delta + ' since ' + points[0].day) : null),
+                    icon(delta >= 0 ? 'up' : 'down'), t('trend.since', { delta: (delta > 0 ? '+' : '') + fmtScore(delta), day: fmtDay(points[0].day) })) : null),
             chart,
             h('p', { class: 'dq-sr', text: summary }));
     }
@@ -777,15 +796,17 @@
         var ranges = { poor: [0, 49.999], fair: [50, 79.999], good: [80, 99.999], complete: [100, 100] };
         var bar = h('div', { class: 'dq-stack', 'aria-hidden': 'true' });
         var legend = h('ul', { class: 'dq-legend' });
+        var DIST_LABELS = { poor: t('dist.poor'), fair: t('dist.fair'), good: t('dist.good'), complete: t('dist.complete') };
         dist.forEach(function (d) {
             var pct = total ? d.count / total * 100 : 0;
+            var label = DIST_LABELS[d.key] || d.label;
             if (pct > 0) {
-                bar.appendChild(h('span', { class: 'dq-stack__seg dq-band--' + d.key, style: { width: pct + '%' }, title: d.label + ': ' + fmtNumber(d.count) }));
+                bar.appendChild(h('span', { class: 'dq-stack__seg dq-band--' + d.key, style: { width: pct + '%' }, title: t('dist.title', { label: label, count: fmtNumber(d.count) }) }));
             }
             var btn = h('button', { type: 'button', class: 'dq-legend__item', onclick: function () { onPick(ranges[d.key]); } },
                 h('span', { class: 'dq-swatch dq-band--' + d.key, 'aria-hidden': 'true' }),
-                h('span', { class: 'dq-legend__label', text: d.label }),
-                h('span', { class: 'dq-legend__value', text: fmtNumber(d.count) + ' · ' + (total ? Math.round(pct) : 0) + '%' }));
+                h('span', { class: 'dq-legend__label', text: label }),
+                h('span', { class: 'dq-legend__value', text: fmtNumber(d.count) + ' · ' + fmtPct(total ? Math.round(pct) : 0) }));
             legend.appendChild(h('li', null, btn));
         });
         return h('div', null, total ? bar : h('div', { class: 'dq-stack dq-stack--empty', 'aria-hidden': 'true' }), legend);
@@ -818,29 +839,29 @@
     function renderOverview(profiles, profile, d) {
         var s = d.summary;
         var needsCheck = s.unscored + s.stale;
-        var calcBtn = CAN_MANAGE ? h('button', { type: 'button', class: 'dq-btn dq-btn--primary' }, icon('refresh'), needsCheck ? 'Calculate scores' : 'Recalculate all') : null;
+        var calcBtn = CAN_MANAGE ? h('button', { type: 'button', class: 'dq-btn dq-btn--primary' }, icon('refresh'), needsCheck ? t('recalc.calculate') : t('recalc.all')) : null;
         if (calcBtn) {
             calcBtn.addEventListener('click', function () {
                 runRecalculate(calcBtn, profile, needsCheck > 0 && s.objects > 0).then(function () { render(); }, function () {});
             });
         }
 
-        var head = pageHead('Overview',
-            ['How complete and correct ', h('strong', { text: profile.className || 'your' }), ' data is for the ', h('strong', { text: profile.name }), ' profile.'],
+        var head = pageHead(t('nav.overview'),
+            I18N.rich('overview.subtitle', { className: h('strong', { text: profile.className || t('overview.yourClass') }), profile: h('strong', { text: profile.name }) }),
             [profilePicker(profiles, profile, function (id) { go('/overview', { profile: id }); }), calcBtn]);
 
         var notices = [];
         if (!profile.active) {
             notices.push(h('div', { class: 'dq-alert dq-alert--warning' }, icon('info'),
-                h('div', { class: 'dq-alert__body' }, h('strong', { text: 'This profile is turned off' }),
-                    h('p', { text: 'Objects are not scored or checked on save until you turn it on in the profile settings.' }))));
+                h('div', { class: 'dq-alert__body' }, h('strong', { text: t('overview.offTitle') }),
+                    h('p', { text: t('overview.offText') }))));
         }
         if (s.objects === 0) {
             notices.push(h('div', { class: 'dq-alert dq-alert--info' }, icon('info'),
-                h('div', { class: 'dq-alert__body' }, h('strong', { text: 'No scores yet' }),
+                h('div', { class: 'dq-alert__body' }, h('strong', { text: t('overview.noScoresTitle') }),
                     h('p', { text: s.unscored
-                        ? plural(s.unscored, 'object') + ' are waiting to be scored. ' + (CAN_MANAGE ? 'Select "Calculate scores" to run the rules now.' : 'Ask an administrator to calculate scores.')
-                        : 'There are no objects of this class yet. Scores appear as soon as objects are saved.' }))));
+                        ? tn('overview.waiting', s.unscored) + ' ' + (CAN_MANAGE ? t('overview.runNow') : t('overview.askAdmin'))
+                        : t('overview.noObjects') }))));
         }
 
         var passPct = s.objects ? Math.round(s.passing / s.objects * 100) : 0;
@@ -848,39 +869,39 @@
             h('div', { class: 'dq-kpi dq-kpi--hero' },
                 scoreRing(s.objects ? s.avgScore : null, profile.passThreshold, 104),
                 h('div', null,
-                    h('div', { class: 'dq-kpi__label', text: 'Average score' }),
-                    h('div', { class: 'dq-kpi__sub', text: 'Across ' + plural(s.objects, 'scored object') + '. Passing is ' + fmtScore(profile.passThreshold) + ' or more.' }))),
-            kpi('Passing', fmtNumber(s.passing), [h('span', { class: 'dq-meter dq-meter--inline', 'aria-hidden': 'true' }, h('span', { style: { width: passPct + '%' } })), ' ' + passPct + '% of scored objects'], { icon: 'check', tone: 'good' }),
-            kpi('Blocked from publishing', fmtNumber(s.blocked), 'At least one blocking rule fails', { icon: 'lock', tone: s.blocked ? 'bad' : null,
-                action: s.blocked ? h('a', { class: 'dq-kpi__link', href: href('/objects', { profile: profile.id, status: 'blocked' }) }, 'Show objects', icon('chevron')) : null }),
-            kpi('Needs a check', fmtNumber(needsCheck), plural(s.unscored, 'object') + ' not scored, ' + fmtNumber(s.stale) + ' outdated after rule changes', { icon: 'refresh', tone: needsCheck ? 'warn' : null }));
+                    h('div', { class: 'dq-kpi__label', text: t('kpi.average') }),
+                    h('div', { class: 'dq-kpi__sub', text: t('kpi.averageSub', { objects: tn('n.scoredObjects', s.objects), threshold: fmtScore(profile.passThreshold) }) }))),
+            kpi(t('kpi.passing'), fmtNumber(s.passing), [h('span', { class: 'dq-meter dq-meter--inline', 'aria-hidden': 'true' }, h('span', { style: { width: passPct + '%' } })), ' ' + t('kpi.passingSub', { pct: fmtPct(passPct) })], { icon: 'check', tone: 'good' }),
+            kpi(t('kpi.blocked'), fmtNumber(s.blocked), t('kpi.blockedSub'), { icon: 'lock', tone: s.blocked ? 'bad' : null,
+                action: s.blocked ? h('a', { class: 'dq-kpi__link', href: href('/objects', { profile: profile.id, status: 'blocked' }) }, t('kpi.showObjects'), icon('chevron')) : null }),
+            kpi(t('kpi.needsCheck'), fmtNumber(needsCheck), t('kpi.needsCheckSub', { unscored: tn('n.objects', s.unscored), stale: fmtNumber(s.stale) }), { icon: 'refresh', tone: needsCheck ? 'warn' : null }));
 
-        var distCard = card('Score distribution', distributionBar(d.distribution, s.objects, function (range) {
+        var distCard = card(t('overview.distribution'), distributionBar(d.distribution, s.objects, function (range) {
             go('/objects', { profile: profile.id, min: range[0], max: range[1] });
         }));
 
-        var trendCard = card('Trend, last 90 days', sparkline(d.trend));
+        var trendCard = card(t('overview.trend'), sparkline(d.trend));
 
         var topBody;
         if (!d.topFailing.length) {
-            topBody = h('p', { class: 'dq-muted', text: s.objects ? 'No rule is failing right now. Nice work.' : 'Failing rules show up here once objects are scored.' });
+            topBody = h('p', { class: 'dq-muted', text: s.objects ? t('overview.noFailing') : t('overview.failingLater') });
         } else {
             var maxObjects = Math.max.apply(null, d.topFailing.map(function (r) { return r.objects; }));
             topBody = h('ol', { class: 'dq-ranklist' }, d.topFailing.map(function (r) {
                 var pct = s.objects ? Math.round(r.objects / s.objects * 100) : 0;
                 return h('li', null, h('a', { href: href('/objects', { profile: profile.id, ruleId: r.ruleId, status: '' }), class: 'dq-rank' },
                     h('span', { class: 'dq-rank__main' },
-                        h('span', { class: 'dq-rank__title' }, r.name, r.blocking ? h('span', { class: 'dq-tag dq-tag--danger' }, icon('lock'), 'Blocking') : null),
+                        h('span', { class: 'dq-rank__title' }, r.name, r.blocking ? h('span', { class: 'dq-tag dq-tag--danger' }, icon('lock'), t('rule.blocking')) : null),
                         h('span', { class: 'dq-rank__meta', text: [r.fieldLabel, r.typeLabel].filter(Boolean).join(' · ') })),
                     h('span', { class: 'dq-rank__bar', 'aria-hidden': 'true' }, h('span', { style: { width: (r.objects / maxObjects * 100) + '%' } })),
-                    h('span', { class: 'dq-rank__value', text: plural(r.objects, 'object') + ' (' + pct + '%)' })));
+                    h('span', { class: 'dq-rank__value', text: tn('n.objects', r.objects) + ' (' + fmtPct(pct) + ')' })));
             }));
         }
-        var topCard = card('Rules that fail most often', topBody, { action: h('a', { href: href('/profiles/' + profile.id), class: 'dq-link' }, 'Edit rules') });
+        var topCard = card(t('overview.topFailing'), topBody, { action: h('a', { href: href('/profiles/' + profile.id), class: 'dq-link' }, t('profile.editRules')) });
 
         var localeCard = null;
         if (d.locales.length) {
-            localeCard = card('By language', h('ul', { class: 'dq-barlist' }, d.locales.map(function (l) {
+            localeCard = card(t('overview.byLanguage'), h('ul', { class: 'dq-barlist' }, d.locales.map(function (l) {
                 var b = band(l.avgScore, profile.passThreshold);
                 return h('li', null,
                     h('span', { class: 'dq-barlist__label', text: l.locale.toUpperCase() }),
@@ -889,16 +910,16 @@
             })));
         }
 
-        var lowestCard = card('Lowest scores', d.lowest.length ? objectTable(d.lowest, profile, { compact: true }) : h('p', { class: 'dq-muted', text: 'Every scored object passes. Nothing to fix here.' }), {
-            action: h('a', { href: href('/objects', { profile: profile.id, status: 'failing' }), class: 'dq-link' }, 'All failing objects')
+        var lowestCard = card(t('overview.lowest'), d.lowest.length ? objectTable(d.lowest, profile, { compact: true }) : h('p', { class: 'dq-muted', text: t('overview.allPass') }), {
+            action: h('a', { href: href('/objects', { profile: profile.id, status: 'failing' }), class: 'dq-link' }, t('overview.allFailing'))
         });
 
-        var lastRun = h('p', { class: 'dq-footnote' }, 'Last calculated ' + fmtDate(s.lastRun) + '. ',
-            CAN_MANAGE ? 'Scores update automatically when objects are saved.' : '');
+        var lastRun = h('p', { class: 'dq-footnote' }, t('overview.lastRun', { when: fmtDate(s.lastRun) }) + ' ',
+            CAN_MANAGE ? t('overview.autoUpdate') : '');
 
         return [head, notices, tiles,
             h('div', { class: 'dq-grid dq-grid--2' }, distCard, trendCard),
-            h('div', { class: 'dq-grid dq-grid--2-1' }, topCard, localeCard || card('Languages', h('p', { class: 'dq-muted', text: 'This profile has no language-specific rules yet. Rules on localized fields are scored per language.' }))),
+            h('div', { class: 'dq-grid dq-grid--2-1' }, topCard, localeCard || card(t('overview.languages'), h('p', { class: 'dq-muted', text: t('overview.noLanguages') }))),
             lowestCard, lastRun];
     }
 
@@ -906,20 +927,20 @@
         opts = opts || {};
         var table = h('table', { class: 'dq-table' + (opts.compact ? ' dq-table--compact' : '') },
             h('thead', null, h('tr', null,
-                h('th', { scope: 'col', text: 'Object' }),
-                h('th', { scope: 'col', class: 'dq-col-score', text: 'Score' }),
-                h('th', { scope: 'col', class: 'dq-num', text: 'Failed rules' }),
-                opts.compact ? null : h('th', { scope: 'col', text: 'Status' }),
-                h('th', { scope: 'col', text: 'Calculated' }))),
+                h('th', { scope: 'col', text: t('col.object') }),
+                h('th', { scope: 'col', class: 'dq-col-score', text: t('col.score') }),
+                h('th', { scope: 'col', class: 'dq-num', text: t('col.failedRules') }),
+                opts.compact ? null : h('th', { scope: 'col', text: t('col.status') }),
+                h('th', { scope: 'col', text: t('col.calculated') }))),
             h('tbody', null, items.map(function (o) {
                 return h('tr', null,
                     h('td', null, h('div', { class: 'dq-objcell' },
                         objectLink(o.id, o.key || ('#' + o.id)),
                         h('span', { class: 'dq-objcell__path', text: o.path }),
-                        o.published ? null : h('span', { class: 'dq-tag', text: 'Unpublished' }))),
+                        o.published ? null : h('span', { class: 'dq-tag', text: t('object.unpublished') }))),
                     h('td', { class: 'dq-col-score' }, scoreCell(o.score, profile.passThreshold)),
                     h('td', { class: 'dq-num' }, o.failedRules ? String(o.failedRules) : '0',
-                        o.blockingFailures ? h('span', { class: 'dq-tag dq-tag--danger', title: 'Blocking rules failing' }, icon('lock'), String(o.blockingFailures)) : null),
+                        o.blockingFailures ? h('span', { class: 'dq-tag dq-tag--danger', title: t('object.blockingFailing') }, icon('lock'), String(o.blockingFailures)) : null),
                     opts.compact ? null : h('td', null, statusChips(o, profile.passThreshold)),
                     h('td', { class: 'dq-nowrap' }, fmtDate(o.calculatedAt)));
             })));
@@ -929,9 +950,9 @@
     function statusChips(o, threshold) {
         var blockedOnly = !o.passed && o.blockingFailures && o.score >= threshold;
         return h('div', { class: 'dq-chips' },
-            o.passed ? h('span', { class: 'dq-badge dq-badge--good' }, icon('check'), 'Passes')
-                : h('span', { class: 'dq-badge dq-badge--bad' }, icon(blockedOnly ? 'lock' : 'x'), blockedOnly ? 'Blocking rule fails' : 'Below target'),
-            o.stale ? h('span', { class: 'dq-badge dq-badge--warn', title: 'Rules changed after this score was calculated' }, icon('refresh'), 'Outdated') : null);
+            o.passed ? h('span', { class: 'dq-badge dq-badge--good' }, icon('check'), t('status.passes'))
+                : h('span', { class: 'dq-badge dq-badge--bad' }, icon(blockedOnly ? 'lock' : 'x'), blockedOnly ? t('status.blockingFails') : t('status.belowTarget')),
+            o.stale ? h('span', { class: 'dq-badge dq-badge--warn', title: t('status.outdatedTitle') }, icon('refresh'), t('status.outdated')) : null);
     }
 
     /* ------------------------------------------------------------------ profiles list */
@@ -942,8 +963,8 @@
             if (!profiles.length) {
                 return noProfiles();
             }
-            var head = pageHead('Profiles & rules', 'Each profile sets the rules and weights for one class. Use several profiles for different channels, for example web shop and print.',
-                CAN_MANAGE ? h('a', { href: '#/profiles/new', class: 'dq-btn dq-btn--primary' }, icon('plus'), 'New profile') : null);
+            var head = pageHead(t('nav.profiles'), t('profiles.intro'),
+                CAN_MANAGE ? h('a', { href: '#/profiles/new', class: 'dq-btn dq-btn--primary' }, icon('plus'), t('profiles.new')) : null);
 
             var list = h('div', { class: 'dq-profilegrid' }, profiles.map(function (p) {
                 var st = p.stats || {};
@@ -951,17 +972,17 @@
                     h('div', { class: 'dq-profilecard__head' },
                         h('div', null,
                             h('h2', null, h('a', { href: '#/profiles/' + p.id, class: 'dq-profilecard__name', text: p.name })),
-                            h('p', { class: 'dq-profilecard__class' }, p.classMissing ? h('span', { class: 'dq-tag dq-tag--danger', text: 'Class deleted' }) : (p.className || p.classId))),
-                        p.active ? h('span', { class: 'dq-badge dq-badge--good' }, icon('check'), 'Active') : h('span', { class: 'dq-badge', text: 'Off' })),
+                            h('p', { class: 'dq-profilecard__class' }, p.classMissing ? h('span', { class: 'dq-tag dq-tag--danger', text: t('profiles.classDeleted') }) : (p.className || p.classId))),
+                        p.active ? h('span', { class: 'dq-badge dq-badge--good' }, icon('check'), t('state.active')) : h('span', { class: 'dq-badge', text: t('state.off') })),
                     p.description ? h('p', { class: 'dq-profilecard__desc', text: p.description }) : null,
                     h('dl', { class: 'dq-stats' },
-                        h('div', null, h('dt', { text: 'Average' }), h('dd', null, st.objects ? bandBadge(st.avgScore, p.passThreshold) : h('span', { class: 'dq-muted', text: 'Not scored' }), st.objects ? ' ' + fmtScore(st.avgScore) : '')),
-                        h('div', null, h('dt', { text: 'Rules' }), h('dd', { text: p.activeRuleCount + (p.ruleCount !== p.activeRuleCount ? ' of ' + p.ruleCount : '') })),
-                        h('div', null, h('dt', { text: 'Passing' }), h('dd', { text: st.objects ? fmtNumber(st.passing) + ' of ' + fmtNumber(st.objects) : '–' })),
-                        h('div', null, h('dt', { text: 'Publishing' }), h('dd', { text: p.blockPublish ? (p.publishThreshold !== null ? 'Needs ' + fmtScore(p.publishThreshold) : 'Blocking rules') : 'Not checked' }))),
+                        h('div', null, h('dt', { text: t('profiles.average') }), h('dd', null, st.objects ? bandBadge(st.avgScore, p.passThreshold) : h('span', { class: 'dq-muted', text: t('band.none') }), st.objects ? ' ' + fmtScore(st.avgScore) : '')),
+                        h('div', null, h('dt', { text: t('profiles.rules') }), h('dd', { text: p.ruleCount !== p.activeRuleCount ? t('common.xOfY', { x: fmtNumber(p.activeRuleCount), y: fmtNumber(p.ruleCount) }) : fmtNumber(p.activeRuleCount) })),
+                        h('div', null, h('dt', { text: t('kpi.passing') }), h('dd', { text: st.objects ? t('common.xOfY', { x: fmtNumber(st.passing), y: fmtNumber(st.objects) }) : '–' })),
+                        h('div', null, h('dt', { text: t('profiles.publishing') }), h('dd', { text: p.blockPublish ? (p.publishThreshold !== null ? t('profiles.needs', { score: fmtScore(p.publishThreshold) }) : t('profiles.blockingRules')) : t('profiles.notChecked') }))),
                     h('div', { class: 'dq-profilecard__foot' },
-                        h('a', { href: '#/profiles/' + p.id, class: 'dq-btn dq-btn--sm' }, CAN_MANAGE ? icon('edit') : null, CAN_MANAGE ? 'Edit rules' : 'View rules'),
-                        h('a', { href: href('/overview', { profile: p.id }), class: 'dq-btn dq-btn--sm dq-btn--ghost' }, icon('gauge'), 'Overview')));
+                        h('a', { href: '#/profiles/' + p.id, class: 'dq-btn dq-btn--sm' }, CAN_MANAGE ? icon('edit') : null, CAN_MANAGE ? t('profile.editRules') : t('profile.viewRules')),
+                        h('a', { href: href('/overview', { profile: p.id }), class: 'dq-btn dq-btn--sm dq-btn--ghost' }, icon('gauge'), t('nav.overview'))));
             }));
             return [head, list];
         });
@@ -972,10 +993,10 @@
     function profileForm(m, values, opts) {
         opts = opts || {};
         var f = {};
-        f.name = input({ value: values.name || '', maxlength: 190, autocomplete: 'off', placeholder: 'e.g. Web shop' });
-        f.description = h('textarea', { class: 'dq-input', rows: 2, maxlength: 1000, placeholder: 'What this profile is for' });
+        f.name = input({ value: values.name || '', maxlength: 190, autocomplete: 'off', placeholder: t('pf.namePlaceholder') });
+        f.description = h('textarea', { class: 'dq-input', rows: 2, maxlength: 1000, placeholder: t('pf.descriptionPlaceholder') });
         f.description.value = values.description || '';
-        var classOptions = [{ value: '', label: 'Choose a class…' }].concat(m.classes.map(function (c) { return { value: c.id, label: c.title + (c.title !== c.name ? ' (' + c.name + ')' : '') }; }));
+        var classOptions = [{ value: '', label: t('pf.chooseClass') }].concat(m.classes.map(function (c) { return { value: c.id, label: c.title + (c.title !== c.name ? ' (' + c.name + ')' : '') }; }));
         f.classId = select(classOptions, values.classId || '', { disabled: opts.lockClass });
 
         var langs = h('div', { class: 'dq-checkgrid', role: 'group' });
@@ -987,39 +1008,39 @@
         });
 
         f.pass = input({ type: 'number', min: 0, max: 100, step: 1, value: values.passThreshold !== undefined ? values.passThreshold : 80, inputmode: 'numeric', class: 'dq-input dq-input--short' });
-        f.blockPublish = toggle('Stop publishing when quality is too low', !!values.blockPublish);
-        f.publish = input({ type: 'number', min: 0, max: 100, step: 1, value: values.publishThreshold === null || values.publishThreshold === undefined ? '' : values.publishThreshold, placeholder: 'None', inputmode: 'numeric', class: 'dq-input dq-input--short' });
-        f.fallback = toggle('Count values inherited from fallback languages', values.useFallbackLanguages !== false);
-        f.active = toggle('Profile is active', values.active !== false);
+        f.blockPublish = toggle(t('pf.blockPublish'), !!values.blockPublish);
+        f.publish = input({ type: 'number', min: 0, max: 100, step: 1, value: values.publishThreshold === null || values.publishThreshold === undefined ? '' : values.publishThreshold, placeholder: t('pf.none'), inputmode: 'numeric', class: 'dq-input dq-input--short' });
+        f.fallback = toggle(t('pf.fallback'), values.useFallbackLanguages !== false);
+        f.active = toggle(t('pf.active'), values.active !== false);
 
-        var publishRow = field({ name: 'publishThreshold', label: 'Minimum score to publish', optional: true, help: 'Leave empty to block only when a rule marked "blocking" fails.' }, f.publish);
+        var publishRow = field({ name: 'publishThreshold', label: t('pf.publishThreshold'), optional: true, help: t('pf.publishThresholdHelp') }, f.publish);
         var syncPublish = function () { publishRow.hidden = !f.blockPublish.input.checked; };
         f.blockPublish.input.addEventListener('change', syncPublish);
         syncPublish();
 
         f.sections = {
             basics: [
-                field({ name: 'name', label: 'Profile name', required: true, help: 'Name it after the channel or purpose, for example "Web shop" or "Amazon".' }, f.name),
-                field({ name: 'classId', label: 'Class to check', required: true, help: opts.lockClass ? 'The class can\'t change once rules exist.' : 'Rules can use every field of this class, including bricks, collections and classification store.' }, f.classId),
-                field({ name: 'description', label: 'Description', optional: true }, f.description)
+                field({ name: 'name', label: t('pf.name'), required: true, help: t('pf.nameHelp') }, f.name),
+                field({ name: 'classId', label: t('pf.class'), required: true, help: opts.lockClass ? t('pf.classLocked') : t('pf.classHelp') }, f.classId),
+                field({ name: 'description', label: t('pf.description'), optional: true }, f.description)
             ],
             languages: [
                 h('fieldset', { class: 'dq-fieldset dq-field', dataset: { field: 'locales' } },
-                    h('legend', { class: 'dq-label', text: 'Languages to check' }),
-                    h('p', { class: 'dq-help', text: 'Rules on localized fields run once for every language you pick. Pick none to use all languages of the system.' }),
+                    h('legend', { class: 'dq-label', text: t('pf.languages') }),
+                    h('p', { class: 'dq-help', text: t('pf.languagesHelp') }),
                     h('div', { class: 'dq-inline-actions' },
-                        h('button', { type: 'button', class: 'dq-btn dq-btn--sm dq-btn--ghost', onclick: function () { f.locales.forEach(function (c) { c.checked = true; }); } }, 'Select all'),
-                        h('button', { type: 'button', class: 'dq-btn dq-btn--sm dq-btn--ghost', onclick: function () { f.locales.forEach(function (c) { c.checked = false; }); } }, 'Clear')),
+                        h('button', { type: 'button', class: 'dq-btn dq-btn--sm dq-btn--ghost', onclick: function () { f.locales.forEach(function (c) { c.checked = true; }); } }, t('common.selectAll')),
+                        h('button', { type: 'button', class: 'dq-btn dq-btn--sm dq-btn--ghost', onclick: function () { f.locales.forEach(function (c) { c.checked = false; }); } }, t('common.clear'))),
                     langs)
             ],
             thresholds: [
-                field({ name: 'passThreshold', label: 'Passing score', help: 'Objects at or above this score count as passing. 80 is a good start.' }, f.pass),
-                h('div', { class: 'dq-field' }, f.blockPublish, h('p', { class: 'dq-help', text: 'When on, saving a published object is refused if a blocking rule fails or the score is below the minimum below. Drafts can always be saved.' })),
+                field({ name: 'passThreshold', label: t('pf.passThreshold'), help: t('pf.passThresholdHelp') }, f.pass),
+                h('div', { class: 'dq-field' }, f.blockPublish, h('p', { class: 'dq-help', text: t('pf.blockPublishHelp') })),
                 publishRow
             ],
             advanced: [
-                h('div', { class: 'dq-field' }, f.fallback, h('p', { class: 'dq-help', text: 'When on, an empty German text that falls back to English counts as filled.' })),
-                opts.showActive ? h('div', { class: 'dq-field' }, f.active, h('p', { class: 'dq-help', text: 'Turn off to pause scoring and publish checks without deleting rules.' })) : null
+                h('div', { class: 'dq-field' }, f.fallback, h('p', { class: 'dq-help', text: t('pf.fallbackHelp') })),
+                opts.showActive ? h('div', { class: 'dq-field' }, f.active, h('p', { class: 'dq-help', text: t('pf.activeHelp') })) : null
             ]
         };
 
@@ -1041,12 +1062,12 @@
             var v = f.values();
             var errors = {};
             if (!step || step === 'basics') {
-                if (!v.name) { errors.name = 'Give the profile a name, for example "Web shop".'; }
-                if (!v.classId) { errors.classId = 'Choose the class this profile checks.'; }
+                if (!v.name) { errors.name = t('pf.errName'); }
+                if (!v.classId) { errors.classId = t('pf.errClass'); }
             }
             if (!step || step === 'thresholds') {
-                if (isNaN(v.passThreshold) || v.passThreshold < 0 || v.passThreshold > 100) { errors.passThreshold = 'Enter a number from 0 to 100.'; }
-                if (v.publishThreshold !== null && (isNaN(v.publishThreshold) || v.publishThreshold < 0 || v.publishThreshold > 100)) { errors.publishThreshold = 'Enter a number from 0 to 100, or leave it empty.'; }
+                if (isNaN(v.passThreshold) || v.passThreshold < 0 || v.passThreshold > 100) { errors.passThreshold = t('pf.errRange'); }
+                if (v.publishThreshold !== null && (isNaN(v.publishThreshold) || v.publishThreshold < 0 || v.publishThreshold > 100)) { errors.publishThreshold = t('pf.errRangeOrEmpty'); }
             }
             return errors;
         };
@@ -1057,26 +1078,26 @@
 
     function pageWizard() {
         if (!CAN_MANAGE) {
-            return [pageHead('New profile'), emptyState({ icon: 'lock', title: 'You can\'t create profiles', text: 'Ask an administrator for the "Data Quality: manage rules" permission.' })];
+            return [pageHead(t('profiles.new')), emptyState({ icon: 'lock', title: t('wizard.noAccessTitle'), text: t('wizard.noAccessText') })];
         }
         return meta().then(function (m) {
             var f = profileForm(m, { locales: m.languages.map(function (l) { return l.code; }), passThreshold: 80 }, { showActive: false });
             var steps = [
-                { key: 'basics', title: 'Basics', hint: 'Name the profile and pick the class it checks.' },
-                { key: 'quality', title: 'Languages & targets', hint: 'Set which languages count and what score is good enough.' },
-                { key: 'rules', title: 'Starter rules', hint: 'Pick suggested rules. You can change or add rules later.' }
+                { key: 'basics', title: t('wizard.basics'), hint: t('wizard.basicsHint') },
+                { key: 'quality', title: t('wizard.quality'), hint: t('wizard.qualityHint') },
+                { key: 'rules', title: t('wizard.rules'), hint: t('wizard.rulesHint') }
             ];
             var current = 0;
             var suggestions = null;
             var suggestionClass = null;
             var picked = {};
 
-            var progress = h('ol', { class: 'dq-steps', 'aria-label': 'Progress' });
+            var progress = h('ol', { class: 'dq-steps', 'aria-label': t('common.progress') });
             var body = h('div', { class: 'dq-wizard__body' });
             var errorSlot = h('div');
-            var back = h('button', { type: 'button', class: 'dq-btn', text: 'Back' });
+            var back = h('button', { type: 'button', class: 'dq-btn', text: t('common.back') });
             var next = h('button', { type: 'button', class: 'dq-btn dq-btn--primary' });
-            var cancel = h('a', { href: '#/profiles', class: 'dq-btn dq-btn--ghost', text: 'Cancel' });
+            var cancel = h('a', { href: '#/profiles', class: 'dq-btn dq-btn--ghost', text: t('common.cancel') });
             var form = h('form', { class: 'dq-wizard', novalidate: true },
                 progress,
                 h('div', { class: 'dq-card dq-wizard__card' }, errorSlot, body,
@@ -1089,10 +1110,10 @@
                     progress.appendChild(h('li', { class: 'dq-step is-' + state, 'aria-current': i === current ? 'step' : null },
                         h('span', { class: 'dq-step__num', 'aria-hidden': 'true' }, i < current ? icon('check') : String(i + 1)),
                         h('span', { class: 'dq-step__text' },
-                            h('span', { class: 'dq-sr', text: 'Step ' + (i + 1) + ' of ' + steps.length + ': ' }),
+                            h('span', { class: 'dq-sr', text: t('wizard.stepPrefix', { n: i + 1, total: steps.length }) }),
                             h('strong', { text: s.title }),
                             h('span', { class: 'dq-step__hint', text: s.hint }),
-                            state === 'done' ? h('span', { class: 'dq-sr', text: ' (done)' }) : null)));
+                            state === 'done' ? h('span', { class: 'dq-sr', text: t('wizard.done') }) : null)));
                 });
             }
 
@@ -1101,18 +1122,18 @@
                 clear(body);
                 clear(errorSlot);
                 var step = steps[current];
-                body.appendChild(h('h2', { class: 'dq-wizard__title', tabindex: '-1', text: 'Step ' + (current + 1) + ' of ' + steps.length + ': ' + step.title }));
+                body.appendChild(h('h2', { class: 'dq-wizard__title', tabindex: '-1', text: t('wizard.stepPrefix', { n: current + 1, total: steps.length }) + step.title }));
                 if (step.key === 'basics') {
                     append(body, f.sections.basics);
                 } else if (step.key === 'quality') {
                     append(body, f.sections.languages);
                     append(body, f.sections.thresholds);
-                    append(body, h('details', { class: 'dq-advanced' }, h('summary', null, 'Advanced options'), f.sections.advanced));
+                    append(body, h('details', { class: 'dq-advanced' }, h('summary', null, t('pf.advanced')), f.sections.advanced));
                 } else {
                     body.appendChild(suggestionStep());
                 }
                 back.hidden = current === 0;
-                next.textContent = current === steps.length - 1 ? 'Create profile' : 'Continue';
+                next.textContent = current === steps.length - 1 ? t('profile.create') : t('common.continue');
                 body.querySelector('h2').focus();
             }
 
@@ -1123,7 +1144,7 @@
                     fillSuggestions(wrap);
                     return wrap;
                 }
-                wrap.appendChild(loading('Looking at the class to suggest rules…'));
+                wrap.appendChild(loading(t('wizard.suggestLoading')));
                 api('GET', '/classes/' + encodeURIComponent(classId) + '/suggestions').then(function (r) {
                     suggestions = r.suggestions;
                     suggestionClass = classId;
@@ -1138,19 +1159,19 @@
             function fillSuggestions(wrap) {
                 if (!suggestions.length) {
                     wrap.appendChild(h('div', { class: 'dq-alert dq-alert--info' }, icon('info'), h('div', { class: 'dq-alert__body' },
-                        h('p', { text: 'We found no obvious rules for this class. Create the profile and add rules yourself; it only takes a minute.' }))));
+                        h('p', { text: t('wizard.noSuggestions') }))));
                     return;
                 }
                 var count = h('span', { class: 'dq-muted' });
                 var updateCount = function () {
                     var n = Object.keys(picked).filter(function (k) { return picked[k]; }).length;
-                    count.textContent = n + ' of ' + suggestions.length + ' selected';
+                    count.textContent = t('wizard.selected', { n: fmtNumber(n), total: fmtNumber(suggestions.length) });
                 };
                 var boxes = [];
                 var list = h('ul', { class: 'dq-suggestlist' }, suggestions.map(function (s, i) {
                     var c = checkbox(h('span', { class: 'dq-suggest__text' },
                         h('strong', { text: s.name }),
-                        h('span', { class: 'dq-suggest__meta', text: typeLabel(m, s.type) + ' · weight ' + fmtWeight(s.weight) + (s.blocking ? ' · blocking' : '') }),
+                        h('span', { class: 'dq-suggest__meta', text: suggestionMeta(m, s) }),
                         s.reason ? h('span', { class: 'dq-suggest__reason', text: s.reason }) : null), !!picked[i]);
                     c.input.addEventListener('change', function () { picked[i] = c.input.checked; updateCount(); });
                     boxes.push(c.input);
@@ -1159,8 +1180,8 @@
                 updateCount();
                 append(wrap, [
                     h('div', { class: 'dq-suggest__bar' }, count, h('span', { class: 'dq-spacer' }),
-                        h('button', { type: 'button', class: 'dq-btn dq-btn--sm dq-btn--ghost', onclick: function () { boxes.forEach(function (b, i) { b.checked = true; picked[i] = true; }); updateCount(); } }, 'Select all'),
-                        h('button', { type: 'button', class: 'dq-btn dq-btn--sm dq-btn--ghost', onclick: function () { boxes.forEach(function (b, i) { b.checked = false; picked[i] = false; }); updateCount(); } }, 'Clear')),
+                        h('button', { type: 'button', class: 'dq-btn dq-btn--sm dq-btn--ghost', onclick: function () { boxes.forEach(function (b, i) { b.checked = true; picked[i] = true; }); updateCount(); } }, t('common.selectAll')),
+                        h('button', { type: 'button', class: 'dq-btn dq-btn--sm dq-btn--ghost', onclick: function () { boxes.forEach(function (b, i) { b.checked = false; picked[i] = false; }); updateCount(); } }, t('common.clear'))),
                     list]);
             }
 
@@ -1185,7 +1206,7 @@
                     return { type: s.type, fieldPath: s.fieldPath, name: s.name, weight: s.weight, blocking: !!s.blocking, options: s.options || {} };
                 });
                 withBusy(next, api('POST', '/profiles', payload)).then(function (r) {
-                    toast('Profile "' + r.profile.name + '" created with ' + plural(r.profile.rules.length, 'rule') + '.');
+                    toast(t('wizard.created', { name: r.profile.name, rules: tn('n.rules', r.profile.rules.length) }));
                     rememberProfile(r.profile.id);
                     go('/profiles/' + r.profile.id, { created: 1 });
                 }).catch(function (e) {
@@ -1199,20 +1220,24 @@
                     } else {
                         clear(errorSlot);
                         errorSlot.appendChild(h('div', { class: 'dq-alert dq-alert--danger', role: 'alert' }, icon('alert'), h('div', { class: 'dq-alert__body' },
-                            h('strong', { text: 'The profile was not created' }), h('p', { text: e.message }),
+                            h('strong', { text: t('wizard.notCreated') }), h('p', { text: e.message }),
                             rest.length ? h('ul', null, rest.map(function (k) { return h('li', { text: e.errors[k] }); })) : null)));
                     }
                 });
             });
 
             drawStep();
-            return [pageHead('New quality profile', 'Three short steps. Nothing is saved until you select "Create profile".'), form];
+            return [pageHead(t('wizard.title'), t('wizard.intro')), form];
         });
     }
 
     function typeLabel(m, type) {
-        var t = m.ruleTypes.filter(function (x) { return x.type === type; })[0];
-        return t ? t.label : type;
+        var found = m.ruleTypes.filter(function (x) { return x.type === type; })[0];
+        return found ? found.label : type;
+    }
+
+    function suggestionMeta(m, s) {
+        return typeLabel(m, s.type) + ' · ' + t('suggest.weight', { weight: fmtWeight(s.weight) }) + (s.blocking ? ' · ' + t('suggest.blocking') : '');
     }
 
     /* ------------------------------------------------------------------ field picker */
@@ -1220,14 +1245,14 @@
     function fieldPicker(fields, value, opts) {
         opts = opts || {};
         var usable = fields.filter(function (f) { return !f.container; });
-        var filter = input({ type: 'search', placeholder: 'Filter ' + usable.length + ' fields…', 'aria-label': 'Filter fields', class: 'dq-input dq-input--filter' });
+        var filter = input({ type: 'search', placeholder: t('fields.filter', { n: fmtNumber(usable.length) }), 'aria-label': t('fields.filterAria'), class: 'dq-input dq-input--filter' });
         var sel = h('select', { class: 'dq-select', size: opts.size || 1 });
 
         function fill() {
             var q = filter.value.trim().toLowerCase();
             var keep = sel.value || value || '';
             clear(sel);
-            sel.appendChild(h('option', { value: '', text: opts.emptyLabel || 'Choose a field…' }));
+            sel.appendChild(h('option', { value: '', text: opts.emptyLabel || t('fields.choose') }));
             var groups = {};
             var order = [];
             usable.forEach(function (f) {
@@ -1240,12 +1265,12 @@
                 var og = h('optgroup', { label: g });
                 groups[g].forEach(function (f) {
                     og.appendChild(h('option', { value: f.path, selected: f.path === keep,
-                        text: f.label + ' · ' + f.fieldtype + (f.localized ? ' · per language' : '') + (f.mandatory ? ' · mandatory' : '') }));
+                        text: f.label + ' · ' + f.fieldtype + (f.localized ? ' · ' + t('fields.perLanguage') : '') + (f.mandatory ? ' · ' + t('fields.mandatory') : '') }));
                 });
                 sel.appendChild(og);
             });
             if (keep && !usable.some(function (f) { return f.path === keep; })) {
-                sel.appendChild(h('option', { value: keep, selected: true, text: keep + ' (not in the class any more)' }));
+                sel.appendChild(h('option', { value: keep, selected: true, text: t('fields.gone', { path: keep }) }));
             }
         }
         filter.addEventListener('input', fill);
@@ -1290,53 +1315,55 @@
             var p = state.profile;
             var actions = [];
             if (CAN_MANAGE) {
-                var calc = h('button', { type: 'button', class: 'dq-btn' }, icon('refresh'), 'Calculate scores');
+                var calc = h('button', { type: 'button', class: 'dq-btn' }, icon('refresh'), t('recalc.calculate'));
                 calc.addEventListener('click', function () { runRecalculate(calc, p, false).then(reload, function () {}); });
-                actions.push(h('button', { type: 'button', class: 'dq-btn', onclick: function () { openProfileSettings(p, m, refresh); } }, icon('sliders'), 'Settings'));
+                actions.push(h('button', { type: 'button', class: 'dq-btn', onclick: function () { openProfileSettings(p, m, refresh); } }, icon('sliders'), t('profile.settings')));
                 actions.push(calc);
                 actions.push(moreMenu([
-                    { label: 'Duplicate profile', icon: 'copy', run: function () { duplicateProfile(p); } },
-                    { label: 'Export configuration', icon: 'download', href: url('/api/config/export', { profiles: p.id }) },
-                    { label: 'Delete profile', icon: 'trash', danger: true, run: function () { deleteProfile(p); } }
+                    { label: t('profile.duplicate'), icon: 'copy', run: function () { duplicateProfile(p); } },
+                    { label: t('profile.export'), icon: 'download', href: url('/api/config/export', { profiles: p.id }) },
+                    { label: t('profile.delete'), icon: 'trash', danger: true, run: function () { deleteProfile(p); } }
                 ]));
-                actions.push(h('button', { type: 'button', class: 'dq-btn dq-btn--primary', onclick: function () { openRuleEditor(p, m, fields, null, refresh); } }, icon('plus'), 'Add rule'));
+                actions.push(h('button', { type: 'button', class: 'dq-btn dq-btn--primary', onclick: function () { openRuleEditor(p, m, fields, null, refresh); } }, icon('plus'), t('rule.add')));
             }
 
-            var crumbs = h('nav', { class: 'dq-crumbs', 'aria-label': 'Breadcrumb' }, h('a', { href: '#/profiles', text: 'Profiles & rules' }), icon('chevron'), h('span', { text: p.name }));
+            var crumbs = h('nav', { class: 'dq-crumbs', 'aria-label': t('common.breadcrumb') }, h('a', { href: '#/profiles', text: t('nav.profiles') }), icon('chevron'), h('span', { text: p.name }));
             var subtitle = [
                 h('span', { class: 'dq-tag' }, p.className || p.classId),
                 ' ',
-                p.active ? h('span', { class: 'dq-badge dq-badge--good' }, icon('check'), 'Active') : h('span', { class: 'dq-badge', text: 'Off' }),
+                p.active ? h('span', { class: 'dq-badge dq-badge--good' }, icon('check'), t('state.active')) : h('span', { class: 'dq-badge', text: t('state.off') }),
                 ' ',
-                p.blockPublish ? h('span', { class: 'dq-badge dq-badge--warn' }, icon('lock'), p.publishThreshold !== null ? 'Publishing needs ' + fmtScore(p.publishThreshold) : 'Blocking rules stop publishing') : null,
-                p.locales.length ? h('span', { class: 'dq-muted', text: '  Languages: ' + p.locales.join(', ').toUpperCase() }) : null
+                p.blockPublish ? h('span', { class: 'dq-badge dq-badge--warn' }, icon('lock'), p.publishThreshold !== null ? t('profile.publishNeeds', { score: fmtScore(p.publishThreshold) }) : t('profile.blockingStops')) : null,
+                p.locales.length ? h('span', { class: 'dq-muted', text: '  ' + t('profile.languagesList', { list: p.locales.join(', ').toUpperCase() }) }) : null
             ];
 
             var out = [crumbs, pageHead(p.name, subtitle, actions)];
 
             if (ctx.query.created) {
                 out.push(h('div', { class: 'dq-alert dq-alert--success' }, icon('check'), h('div', { class: 'dq-alert__body' },
-                    h('strong', { text: 'Profile created' }),
-                    h('p', { text: 'Check the rules and weights below, then select "Calculate scores" to score your existing objects. New saves are scored automatically.' }))));
+                    h('strong', { text: t('profile.createdTitle') }),
+                    h('p', { text: t('profile.createdText') }))));
             }
             if (p.classMissing) {
                 out.push(h('div', { class: 'dq-alert dq-alert--danger' }, icon('alert'), h('div', { class: 'dq-alert__body' },
-                    h('strong', { text: 'The class of this profile was deleted' }), h('p', { text: 'The rules can\'t run. Delete this profile or restore the class.' }))));
+                    h('strong', { text: t('profile.classDeletedTitle') }), h('p', { text: t('profile.classDeletedText') }))));
             }
 
             var st = p.stats || {};
             out.push(h('div', { class: 'dq-summarybar' },
-                summaryItem('Rules', p.rules.filter(function (r) { return r.active; }).length + (p.rules.length ? ' of ' + p.rules.length + ' on' : '')),
-                summaryItem('Total weight', fmtWeight(p.totalWeight)),
-                summaryItem('Average score', st.objects ? [bandBadge(st.avgScore, p.passThreshold), ' ', fmtScore(st.avgScore)] : 'Not scored'),
-                summaryItem('Passing score', fmtScore(p.passThreshold)),
-                st.stale ? summaryItem('Outdated scores', [h('span', { class: 'dq-badge dq-badge--warn' }, icon('refresh'), fmtNumber(st.stale))]) : null));
+                summaryItem(t('profiles.rules'), p.rules.length
+                    ? t('profile.rulesOn', { on: fmtNumber(p.rules.filter(function (r) { return r.active; }).length), total: fmtNumber(p.rules.length) })
+                    : '0'),
+                summaryItem(t('profile.totalWeight'), fmtWeight(p.totalWeight)),
+                summaryItem(t('kpi.average'), st.objects ? [bandBadge(st.avgScore, p.passThreshold), ' ', fmtScore(st.avgScore)] : t('band.none')),
+                summaryItem(t('pf.passThreshold'), fmtScore(p.passThreshold)),
+                st.stale ? summaryItem(t('status.outdatedScores'), [h('span', { class: 'dq-badge dq-badge--warn' }, icon('refresh'), fmtNumber(st.stale))]) : null));
 
             if (!p.rules.length) {
                 out.push(emptyState({
-                    icon: 'list', title: 'No rules yet',
-                    text: CAN_MANAGE ? 'Add rules for what matters most, like required fields, allowed values and image quality. Each rule gets a weight; the score is the weighted share of rules that pass.' : 'No rules have been added to this profile yet.',
-                    actions: CAN_MANAGE ? [h('button', { type: 'button', class: 'dq-btn dq-btn--primary', onclick: function () { openRuleEditor(p, m, fields, null, refresh); } }, icon('plus'), 'Add rule')] : null
+                    icon: 'list', title: t('profile.noRulesTitle'),
+                    text: CAN_MANAGE ? t('profile.noRulesManage') : t('profile.noRulesView'),
+                    actions: CAN_MANAGE ? [h('button', { type: 'button', class: 'dq-btn dq-btn--primary', onclick: function () { openRuleEditor(p, m, fields, null, refresh); } }, icon('plus'), t('rule.add'))] : null
                 }));
             } else {
                 out.push(rulesTable(p, m, refresh));
@@ -1345,20 +1372,20 @@
             if (CAN_MANAGE) {
                 out.push(suggestionsPanel(p, m, refresh));
             }
-            out.push(h('p', { class: 'dq-footnote', text: 'Weights are relative: a rule\'s share is its weight divided by the total weight of all active rules. Rules that don\'t apply to an object (for example an empty optional field or a missing brick) are left out of that object\'s score.' }));
+            out.push(h('p', { class: 'dq-footnote', text: t('profile.weightsNote') }));
             return out;
         }
 
         function rulesTable(p, m, refresh) {
             var total = p.totalWeight;
             var weightNote = h('div', { class: 'dq-tablebar' },
-                h('h2', { class: 'dq-tablebar__title', text: 'Rules' }),
-                h('span', { class: 'dq-muted', text: p.rules.length + ' rules, total weight ' + fmtWeight(total) }),
+                h('h2', { class: 'dq-tablebar__title', text: t('profiles.rules') }),
+                h('span', { class: 'dq-muted', text: t('rules.summary', { rules: tn('n.rules', p.rules.length), weight: fmtWeight(total) }) }),
                 h('span', { class: 'dq-spacer' }),
                 CAN_MANAGE && Math.abs(total - 100) > 0.01 && total > 0 ? (function () {
-                    var b = h('button', { type: 'button', class: 'dq-btn dq-btn--sm', title: 'Shares stay the same; only the numbers change' }, 'Scale weights to 100');
+                    var b = h('button', { type: 'button', class: 'dq-btn dq-btn--sm', title: t('rules.scaleTitle') }, t('rules.scale'));
                     b.addEventListener('click', function () {
-                        withBusy(b, api('POST', '/profiles/' + p.id + '/normalize-weights')).then(function (r) { refresh(r.profile); toast('Weights now add up to 100.'); }, function (e) { toast(e.message, 'error'); });
+                        withBusy(b, api('POST', '/profiles/' + p.id + '/normalize-weights')).then(function (r) { refresh(r.profile); toast(t('rules.scaled')); }, function (e) { toast(e.message, 'error'); });
                     });
                     return b;
                 }()) : null);
@@ -1366,45 +1393,45 @@
             var tbody = h('tbody');
             var rows = [];
             p.rules.forEach(function (r, index) {
-                var t = m.ruleTypes.filter(function (x) { return x.type === r.type; })[0];
+                var rt = m.ruleTypes.filter(function (x) { return x.type === r.type; })[0];
                 var row = h('tr', { class: r.active ? '' : 'is-off', dataset: { id: r.id } });
-                var moveUp = h('button', { type: 'button', class: 'dq-iconbtn dq-iconbtn--sm', 'aria-label': 'Move "' + r.name + '" up', disabled: index === 0 }, icon('up'));
-                var moveDown = h('button', { type: 'button', class: 'dq-iconbtn dq-iconbtn--sm', 'aria-label': 'Move "' + r.name + '" down', disabled: index === p.rules.length - 1 }, icon('down'));
+                var moveUp = h('button', { type: 'button', class: 'dq-iconbtn dq-iconbtn--sm', 'aria-label': t('rules.moveUp', { name: r.name }), disabled: index === 0 }, icon('up'));
+                var moveDown = h('button', { type: 'button', class: 'dq-iconbtn dq-iconbtn--sm', 'aria-label': t('rules.moveDown', { name: r.name }), disabled: index === p.rules.length - 1 }, icon('down'));
                 moveUp.addEventListener('click', function () { move(index, -1); });
                 moveDown.addEventListener('click', function () { move(index, 1); });
 
                 var activeSwitch = null;
                 if (CAN_MANAGE) {
-                    activeSwitch = toggle(r.active ? 'On' : 'Off', r.active, { 'aria-label': 'Rule "' + r.name + '" is active' });
+                    activeSwitch = toggle(r.active ? t('state.on') : t('state.off'), r.active, { 'aria-label': t('rules.activeAria', { name: r.name }) });
                     activeSwitch.classList.add('dq-switch--compact');
                     activeSwitch.input.addEventListener('change', function () {
                         var on = activeSwitch.input.checked;
                         activeSwitch.input.disabled = true;
                         api('PUT', '/rules/' + r.id, { active: on }).then(function (res) {
                             refresh(res.profile);
-                            toast('Rule "' + r.name + '" turned ' + (on ? 'on' : 'off') + '. Scores are marked outdated until recalculated.', 'info');
+                            toast(t(on ? 'rules.turnedOn' : 'rules.turnedOff', { name: r.name }), 'info');
                         }, function (e) { activeSwitch.input.checked = !on; activeSwitch.input.disabled = false; toast(e.message, 'error'); });
                     });
                 }
 
                 append(row, [
-                    CAN_MANAGE ? h('td', { class: 'dq-col-move' }, h('span', { class: 'dq-grip', 'aria-hidden': 'true', title: 'Drag to reorder' }, icon('grip')), moveUp, moveDown) : null,
+                    CAN_MANAGE ? h('td', { class: 'dq-col-move' }, h('span', { class: 'dq-grip', 'aria-hidden': 'true', title: t('rules.drag') }, icon('grip')), moveUp, moveDown) : null,
                     h('td', null, h('div', { class: 'dq-rulecell' },
                         CAN_MANAGE ? h('button', { type: 'button', class: 'dq-rulecell__name', onclick: function () { openRuleEditor(p, m, fields, r, refresh); } }, r.name) : h('strong', { class: 'dq-rulecell__name', text: r.name }),
                         h('span', { class: 'dq-rulecell__meta' },
                             r.fieldLabel ? h('span', { text: r.fieldLabel }) : null,
-                            h('span', { class: 'dq-tag dq-tag--type', text: t ? t.label : r.type }),
-                            r.blocking ? h('span', { class: 'dq-tag dq-tag--danger' }, icon('lock'), 'Blocking') : null,
-                            r.localeScope === 'each' ? h('span', { class: 'dq-tag', text: 'Every language' }) : null,
-                            r.localeScope === 'none' ? h('span', { class: 'dq-tag', text: 'Language-independent' }) : null))),
+                            h('span', { class: 'dq-tag dq-tag--type', text: rt ? rt.label : r.type }),
+                            r.blocking ? h('span', { class: 'dq-tag dq-tag--danger' }, icon('lock'), t('rule.blocking')) : null,
+                            r.localeScope === 'each' ? h('span', { class: 'dq-tag', text: t('scope.eachShort') }) : null,
+                            r.localeScope === 'none' ? h('span', { class: 'dq-tag', text: t('scope.none') }) : null))),
                     h('td', { class: 'dq-col-share' }, r.active
-                        ? h('div', { class: 'dq-share' }, h('span', { class: 'dq-meter', 'aria-hidden': 'true' }, h('span', { style: { width: Math.min(100, r.share) + '%' } })), h('span', { text: fmtScore(r.share) + '%' }))
-                        : h('span', { class: 'dq-muted', text: 'Off' })),
+                        ? h('div', { class: 'dq-share' }, h('span', { class: 'dq-meter', 'aria-hidden': 'true' }, h('span', { style: { width: Math.min(100, r.share) + '%' } })), h('span', { text: fmtPct(r.share) }))
+                        : h('span', { class: 'dq-muted', text: t('state.off') })),
                     h('td', { class: 'dq-num', text: fmtWeight(r.weight) }),
                     CAN_MANAGE ? h('td', { class: 'dq-col-active' }, activeSwitch) : null,
                     CAN_MANAGE ? h('td', { class: 'dq-col-actions' },
-                        h('button', { type: 'button', class: 'dq-iconbtn', 'aria-label': 'Edit "' + r.name + '"', title: 'Edit', onclick: function () { openRuleEditor(p, m, fields, r, refresh); } }, icon('edit')),
-                        h('button', { type: 'button', class: 'dq-iconbtn dq-iconbtn--danger', 'aria-label': 'Delete "' + r.name + '"', title: 'Delete', onclick: function () { deleteRule(r); } }, icon('trash'))) : null
+                        h('button', { type: 'button', class: 'dq-iconbtn', 'aria-label': t('rules.editAria', { name: r.name }), title: t('common.edit'), onclick: function () { openRuleEditor(p, m, fields, r, refresh); } }, icon('edit')),
+                        h('button', { type: 'button', class: 'dq-iconbtn dq-iconbtn--danger', 'aria-label': t('rules.deleteAria', { name: r.name }), title: t('common.delete'), onclick: function () { deleteRule(r); } }, icon('trash'))) : null
                 ]);
 
                 if (CAN_MANAGE) {
@@ -1438,51 +1465,51 @@
             }
 
             function deleteRule(r) {
-                confirmAction({ title: 'Delete rule?', text: 'The rule "' + r.name + '" is removed from this profile and scores are marked outdated. This can\'t be undone, but the change history keeps a copy of its settings.', confirmLabel: 'Delete rule', danger: true }).then(function (ok) {
+                confirmAction({ title: t('rules.deleteTitle'), text: t('rules.deleteText', { name: r.name }), confirmLabel: t('rules.deleteConfirm'), danger: true }).then(function (ok) {
                     if (!ok) { return; }
-                    api('DELETE', '/rules/' + r.id).then(function (res) { refresh(res.profile); toast('Rule "' + r.name + '" deleted.'); }, function (e) { toast(e.message, 'error'); });
+                    api('DELETE', '/rules/' + r.id).then(function (res) { refresh(res.profile); toast(t('rules.deleted', { name: r.name })); }, function (e) { toast(e.message, 'error'); });
                 });
             }
 
             var table = h('table', { class: 'dq-table dq-table--rules' },
-                h('caption', { class: 'dq-sr', text: 'Rules of ' + p.name + ', in the order they run' }),
+                h('caption', { class: 'dq-sr', text: t('rules.caption', { name: p.name }) }),
                 h('thead', null, h('tr', null,
-                    CAN_MANAGE ? h('th', { scope: 'col', class: 'dq-col-move' }, h('span', { class: 'dq-sr', text: 'Order' })) : null,
-                    h('th', { scope: 'col', text: 'Rule' }),
-                    h('th', { scope: 'col', class: 'dq-col-share', text: 'Share of score' }),
-                    h('th', { scope: 'col', class: 'dq-num', text: 'Weight' }),
-                    CAN_MANAGE ? h('th', { scope: 'col', class: 'dq-col-active', text: 'Active' }) : null,
-                    CAN_MANAGE ? h('th', { scope: 'col', class: 'dq-col-actions' }, h('span', { class: 'dq-sr', text: 'Actions' })) : null)),
+                    CAN_MANAGE ? h('th', { scope: 'col', class: 'dq-col-move' }, h('span', { class: 'dq-sr', text: t('rules.order') })) : null,
+                    h('th', { scope: 'col', text: t('col.rule') }),
+                    h('th', { scope: 'col', class: 'dq-col-share', text: t('col.share') }),
+                    h('th', { scope: 'col', class: 'dq-num', text: t('col.weight') }),
+                    CAN_MANAGE ? h('th', { scope: 'col', class: 'dq-col-active', text: t('state.active') }) : null,
+                    CAN_MANAGE ? h('th', { scope: 'col', class: 'dq-col-actions' }, h('span', { class: 'dq-sr', text: t('col.actions') })) : null)),
                 tbody);
-            return h('section', { class: 'dq-card dq-card--flush', 'aria-label': 'Rules' }, weightNote, h('div', { class: 'dq-tablewrap' }, table));
+            return h('section', { class: 'dq-card dq-card--flush', 'aria-label': t('profiles.rules') }, weightNote, h('div', { class: 'dq-tablewrap' }, table));
         }
 
         function duplicateProfile(p) {
-            var m2 = modal({ title: 'Duplicate profile' });
-            var nameInput = input({ value: 'Copy of ' + p.name, maxlength: 190 });
-            var row = field({ name: 'name', label: 'Name of the copy', required: true, help: 'All rules and settings are copied. Scores are not.' }, nameInput);
+            var m2 = modal({ title: t('profile.duplicate') });
+            var nameInput = input({ value: t('dup.copyOf', { name: p.name }), maxlength: 190 });
+            var row = field({ name: 'name', label: t('dup.name'), required: true, help: t('dup.help') }, nameInput);
             append(m2.body, row);
-            var ok = h('button', { type: 'button', class: 'dq-btn dq-btn--primary', text: 'Duplicate' });
+            var ok = h('button', { type: 'button', class: 'dq-btn dq-btn--primary', text: t('dup.button') });
             ok.addEventListener('click', function () {
-                if (!nameInput.value.trim()) { row.setError('Give the copy a name.'); nameInput.focus(); return; }
+                if (!nameInput.value.trim()) { row.setError(t('dup.errName')); nameInput.focus(); return; }
                 withBusy(ok, api('POST', '/profiles/' + p.id + '/duplicate', { name: nameInput.value.trim() })).then(function (r) {
                     m2.close(true);
-                    toast('Created "' + r.profile.name + '".');
+                    toast(t('dup.created', { name: r.profile.name }));
                     go('/profiles/' + r.profile.id);
                 }, function (e) { var rest = applyErrors(m2.body, e.errors); if (rest.length || !e.errors) { row.setError(e.message); } });
             });
-            append(m2.foot, [h('button', { type: 'button', class: 'dq-btn', text: 'Cancel', onclick: function () { m2.close(false); } }), ok]);
+            append(m2.foot, [h('button', { type: 'button', class: 'dq-btn', text: t('common.cancel'), onclick: function () { m2.close(false); } }), ok]);
             nameInput.select();
         }
 
         function deleteProfile(p) {
             confirmAction({
-                title: 'Delete profile "' + p.name + '"?',
-                text: 'This deletes the profile, its ' + plural(p.rules.length, 'rule') + ' and all stored scores. Objects are not changed. This can\'t be undone; export the configuration first if you may need it again.',
-                confirmLabel: 'Delete profile', danger: true, typeToConfirm: p.name
+                title: t('profile.deleteTitle', { name: p.name }),
+                text: t('profile.deleteText', { rules: tn('n.rules', p.rules.length) }),
+                confirmLabel: t('profile.delete'), danger: true, typeToConfirm: p.name
             }).then(function (ok) {
                 if (!ok) { return; }
-                api('DELETE', '/profiles/' + p.id).then(function () { toast('Profile "' + p.name + '" deleted.'); go('/profiles'); }, function (e) { toast(e.message, 'error'); });
+                api('DELETE', '/profiles/' + p.id).then(function () { toast(t('profile.deleted', { name: p.name })); go('/profiles'); }, function (e) { toast(e.message, 'error'); });
             });
         }
 
@@ -1496,7 +1523,7 @@
 
     function moreMenu(items) {
         var menu = h('details', { class: 'dq-menu' });
-        var summary = h('summary', { class: 'dq-btn', 'aria-label': 'More actions' }, icon('dots'), h('span', { class: 'dq-sr', text: 'More actions' }));
+        var summary = h('summary', { class: 'dq-btn', 'aria-label': t('common.moreActions') }, icon('dots'), h('span', { class: 'dq-sr', text: t('common.moreActions') }));
         var list = h('div', { class: 'dq-menu__list', role: 'menu' });
         items.forEach(function (it) {
             var el = it.href
@@ -1514,29 +1541,29 @@
         var details = h('details', { class: 'dq-card dq-suggestpanel' });
         var body = h('div', { class: 'dq-card__body' });
         var loaded = false;
-        details.appendChild(h('summary', { class: 'dq-suggestpanel__head' }, icon('idea'), h('span', null, h('strong', { text: 'Suggested rules' }), h('span', { class: 'dq-muted', text: ' Based on mandatory flags, option lists, ranges and field names in the class' }))));
+        details.appendChild(h('summary', { class: 'dq-suggestpanel__head' }, icon('idea'), h('span', null, h('strong', { text: t('suggest.title') }), h('span', { class: 'dq-muted', text: ' ' + t('suggest.basis') }))));
         details.appendChild(body);
         details.addEventListener('toggle', function () {
             if (!details.open || loaded) { return; }
             loaded = true;
-            body.appendChild(loading('Looking for rules you haven\'t added…'));
+            body.appendChild(loading(t('suggest.loading')));
             api('GET', '/classes/' + encodeURIComponent(p.classId) + '/suggestions', undefined, { profile: p.id }).then(function (r) {
                 clear(body);
                 if (!r.suggestions.length) {
-                    body.appendChild(h('p', { class: 'dq-muted', text: 'Nothing new to suggest. Your rules already cover what we can detect from the class.' }));
+                    body.appendChild(h('p', { class: 'dq-muted', text: t('suggest.none') }));
                     return;
                 }
                 var boxes = r.suggestions.map(function (s) {
                     return checkbox(h('span', { class: 'dq-suggest__text' },
                         h('strong', { text: s.name }),
-                        h('span', { class: 'dq-suggest__meta', text: typeLabel(m, s.type) + ' · weight ' + fmtWeight(s.weight) + (s.blocking ? ' · blocking' : '') }),
+                        h('span', { class: 'dq-suggest__meta', text: suggestionMeta(m, s) }),
                         s.reason ? h('span', { class: 'dq-suggest__reason', text: s.reason }) : null), false);
                 });
-                var add = h('button', { type: 'button', class: 'dq-btn', disabled: true }, icon('plus'), 'Add selected');
+                var add = h('button', { type: 'button', class: 'dq-btn', disabled: true }, icon('plus'), t('suggest.addSelected'));
                 var sync = function () {
                     var n = boxes.filter(function (b) { return b.input.checked; }).length;
                     add.disabled = n === 0;
-                    add.lastChild.textContent = n ? 'Add ' + plural(n, 'rule') : 'Add selected';
+                    add.lastChild.textContent = n ? t('suggest.addN', { rules: tn('n.rules', n) }) : t('suggest.addSelected');
                 };
                 boxes.forEach(function (b) { b.input.addEventListener('change', sync); });
                 add.addEventListener('click', function () {
@@ -1544,7 +1571,7 @@
                         return { type: s.type, fieldPath: s.fieldPath, name: s.name, weight: s.weight, blocking: !!s.blocking, options: s.options || {} };
                     });
                     withBusy(add, api('POST', '/profiles/' + p.id + '/rules', { rules: rules })).then(function (res) {
-                        toast('Added ' + plural(rules.length, 'rule') + '.');
+                        toast(t('suggest.added', { rules: tn('n.rules', rules.length) }));
                         refresh(res.profile);
                     }, function (e) { toast(e.message, 'error'); });
                 });
@@ -1558,22 +1585,22 @@
         var f = profileForm(m, p, { lockClass: p.rules.length > 0, showActive: true });
         var dirty = false;
         var d = drawer({
-            title: 'Profile settings', subtitle: p.name,
+            title: t('settings.title'), subtitle: p.name,
             beforeClose: function () {
                 if (!dirty) { return true; }
-                confirmAction({ title: 'Discard changes?', text: 'Your changes to the profile settings are not saved yet.', confirmLabel: 'Discard', danger: true }).then(function (ok) { if (ok) { dirty = false; d.close(); } });
+                confirmAction({ title: t('settings.discardTitle'), text: t('settings.discardText'), confirmLabel: t('common.discard'), danger: true }).then(function (ok) { if (ok) { dirty = false; d.close(); } });
                 return false;
             }
         });
         var form = h('form', { novalidate: true },
-            h('h3', { class: 'dq-formsection', text: 'Basics' }), f.sections.basics,
-            h('h3', { class: 'dq-formsection', text: 'Languages' }), f.sections.languages,
-            h('h3', { class: 'dq-formsection', text: 'Targets and publishing' }), f.sections.thresholds,
-            h('details', { class: 'dq-advanced' }, h('summary', null, 'Advanced options'), f.sections.advanced));
+            h('h3', { class: 'dq-formsection', text: t('wizard.basics') }), f.sections.basics,
+            h('h3', { class: 'dq-formsection', text: t('overview.languages') }), f.sections.languages,
+            h('h3', { class: 'dq-formsection', text: t('settings.targets') }), f.sections.thresholds,
+            h('details', { class: 'dq-advanced' }, h('summary', null, t('pf.advanced')), f.sections.advanced));
         form.addEventListener('input', function () { dirty = true; });
         form.addEventListener('change', function () { dirty = true; });
         d.body.appendChild(form);
-        var save = h('button', { type: 'button', class: 'dq-btn dq-btn--primary', text: 'Save settings' });
+        var save = h('button', { type: 'button', class: 'dq-btn dq-btn--primary', text: t('settings.save') });
         form.addEventListener('submit', function (e) { e.preventDefault(); save.click(); });
         save.addEventListener('click', function () {
             var errors = f.check();
@@ -1582,23 +1609,23 @@
                 dirty = false;
                 d.close();
                 refresh(r.profile);
-                toast('Profile settings saved.');
+                toast(t('settings.saved'));
             }, function (e) {
                 var rest = applyErrors(form, e.errors);
                 if (rest.length || !e.errors) { toast(rest[0] || e.message, 'error'); }
             });
         });
-        append(d.foot, [h('button', { type: 'button', class: 'dq-btn', text: 'Cancel', onclick: d.close }), save]);
+        append(d.foot, [h('button', { type: 'button', class: 'dq-btn', text: t('common.cancel'), onclick: d.close }), save]);
         f.name.focus();
     }
 
     /* ------------------------------------------------------------------ rule editor */
 
     var WEIGHT_PRESETS = [
-        { label: 'Low', value: 5 },
-        { label: 'Normal', value: 10 },
-        { label: 'High', value: 20 },
-        { label: 'Critical', value: 40 }
+        { label: t('weight.low'), value: 5 },
+        { label: t('weight.normal'), value: 10 },
+        { label: t('weight.high'), value: 20 },
+        { label: t('weight.critical'), value: 40 }
     ];
 
     function openRuleEditor(profile, m, fields, rule, onSaved) {
@@ -1607,11 +1634,11 @@
         if (Array.isArray(draft.options)) { draft.options = {}; }
         var dirty = false;
         var d = drawer({
-            title: isNew ? 'Add rule' : 'Edit rule',
+            title: isNew ? t('rule.add') : t('rule.edit'),
             subtitle: profile.name + ' · ' + (profile.className || profile.classId),
             beforeClose: function () {
                 if (!dirty) { return true; }
-                confirmAction({ title: 'Discard this rule?', text: 'Your changes are not saved yet.', confirmLabel: 'Discard', danger: true }).then(function (ok) { if (ok) { dirty = false; d.close(); } });
+                confirmAction({ title: t('rule.discardTitle'), text: t('rule.discardText'), confirmLabel: t('common.discard'), danger: true }).then(function (ok) { if (ok) { dirty = false; d.close(); } });
                 return false;
             }
         });
@@ -1627,66 +1654,66 @@
         function showTypeStep() {
             clear(d.body);
             clear(d.foot);
-            d.title.textContent = 'Add rule';
-            var filter = input({ type: 'search', placeholder: 'Search rule types, e.g. "range" or "image"', 'aria-label': 'Search rule types', class: 'dq-input dq-input--filter' });
+            d.title.textContent = t('rule.add');
+            var filter = input({ type: 'search', placeholder: t('rule.searchPlaceholder'), 'aria-label': t('rule.searchAria'), class: 'dq-input dq-input--filter' });
             var groups = h('div', { class: 'dq-typegroups' });
             var categories = [];
-            m.ruleTypes.forEach(function (t) { if (categories.indexOf(t.category) === -1) { categories.push(t.category); } });
+            m.ruleTypes.forEach(function (rt) { if (categories.indexOf(rt.category) === -1) { categories.push(rt.category); } });
 
             function draw() {
                 clear(groups);
                 var q = filter.value.trim().toLowerCase();
                 var any = false;
                 categories.forEach(function (cat) {
-                    var types = m.ruleTypes.filter(function (t) {
-                        return t.category === cat && (!q || (t.label + ' ' + t.description + ' ' + t.type + ' ' + cat).toLowerCase().indexOf(q) !== -1);
+                    var types = m.ruleTypes.filter(function (rt) {
+                        return rt.category === cat && (!q || (rt.label + ' ' + rt.description + ' ' + rt.type + ' ' + cat).toLowerCase().indexOf(q) !== -1);
                     });
                     if (!types.length) { return; }
                     any = true;
                     groups.appendChild(h('div', { class: 'dq-typegroup' },
                         h('h3', { text: cat }),
-                        h('div', { class: 'dq-typegrid' }, types.map(function (t) {
-                            return h('button', { type: 'button', class: 'dq-typecard' + (draft.type === t.type ? ' is-selected' : ''), onclick: function () {
-                                if (draft.type !== t.type) { draft.options = {}; }
-                                draft.type = t.type;
+                        h('div', { class: 'dq-typegrid' }, types.map(function (rt) {
+                            return h('button', { type: 'button', class: 'dq-typecard' + (draft.type === rt.type ? ' is-selected' : ''), onclick: function () {
+                                if (draft.type !== rt.type) { draft.options = {}; }
+                                draft.type = rt.type;
                                 dirty = true;
                                 showConfigure();
-                            } }, h('strong', { text: t.label }), h('span', { text: t.description }));
+                            } }, h('strong', { text: rt.label }), h('span', { text: rt.description }));
                         }))));
                 });
                 if (!any) {
-                    groups.appendChild(h('p', { class: 'dq-muted', text: 'No rule type matches "' + filter.value + '". Try another word, or use "Custom check" for logic your developers add.' }));
+                    groups.appendChild(h('p', { class: 'dq-muted', text: t('rule.noTypeMatch', { query: filter.value }) }));
                 }
             }
             filter.addEventListener('input', draw);
             draw();
             append(d.body, [
                 stepper(1),
-                h('h3', { class: 'dq-formsection', text: 'What should this rule check?' }),
+                h('h3', { class: 'dq-formsection', text: t('rule.whatToCheck') }),
                 filter, groups]);
-            append(d.foot, h('button', { type: 'button', class: 'dq-btn', text: 'Cancel', onclick: d.close }));
+            append(d.foot, h('button', { type: 'button', class: 'dq-btn', text: t('common.cancel'), onclick: d.close }));
             filter.focus();
         }
 
         function stepper(n) {
             if (!isNew) { return null; }
-            return h('ol', { class: 'dq-ministeps', 'aria-label': 'Progress' },
-                h('li', { class: n === 1 ? 'is-current' : 'is-done', 'aria-current': n === 1 ? 'step' : null }, h('span', { class: 'dq-sr', text: 'Step 1 of 2: ' }), 'Choose a check'),
-                h('li', { class: n === 2 ? 'is-current' : 'is-todo', 'aria-current': n === 2 ? 'step' : null }, h('span', { class: 'dq-sr', text: 'Step 2 of 2: ' }), 'Set it up'));
+            return h('ol', { class: 'dq-ministeps', 'aria-label': t('common.progress') },
+                h('li', { class: n === 1 ? 'is-current' : 'is-done', 'aria-current': n === 1 ? 'step' : null }, h('span', { class: 'dq-sr', text: t('wizard.stepPrefix', { n: 1, total: 2 }) }), t('rule.stepChoose')),
+                h('li', { class: n === 2 ? 'is-current' : 'is-todo', 'aria-current': n === 2 ? 'step' : null }, h('span', { class: 'dq-sr', text: t('wizard.stepPrefix', { n: 2, total: 2 }) }), t('rule.stepSetUp')));
         }
 
         // Step 2: field, settings, weight.
         function showConfigure() {
             clear(d.body);
             clear(d.foot);
-            var type = m.ruleTypes.filter(function (t) { return t.type === draft.type; })[0];
+            var type = m.ruleTypes.filter(function (rt) { return rt.type === draft.type; })[0];
             if (!type) {
                 d.body.appendChild(h('div', { class: 'dq-alert dq-alert--danger' }, icon('alert'), h('div', { class: 'dq-alert__body' },
-                    h('strong', { text: 'Unknown rule type "' + draft.type + '"' }), h('p', { text: 'The code for this rule type is no longer installed. Delete the rule or reinstall the extension that provided it.' }))));
-                append(d.foot, h('button', { type: 'button', class: 'dq-btn', text: 'Close', onclick: d.close }));
+                    h('strong', { text: t('rule.unknownType', { type: draft.type }) }), h('p', { text: t('rule.unknownTypeText') }))));
+                append(d.foot, h('button', { type: 'button', class: 'dq-btn', text: t('common.close'), onclick: d.close }));
                 return;
             }
-            d.title.textContent = isNew ? 'Add rule: ' + type.label : 'Edit rule';
+            d.title.textContent = isNew ? t('rule.addType', { type: type.label }) : t('rule.edit');
             var form = h('form', { class: 'dq-ruleform', novalidate: true });
             form.addEventListener('submit', function (e) { e.preventDefault(); save.click(); });
 
@@ -1694,16 +1721,16 @@
                 h('div', null, h('span', { class: 'dq-tag dq-tag--type', text: type.category }), h('strong', { text: type.label }), h('p', { text: type.description })),
                 h('button', { type: 'button', class: 'dq-btn dq-btn--sm dq-btn--ghost', onclick: function () {
                     if (!isNew) {
-                        confirmAction({ title: 'Change the rule type?', text: 'The settings of this rule are reset because each type has its own settings.', confirmLabel: 'Change type' }).then(function (ok) { if (ok) { showTypeStep(); } });
+                        confirmAction({ title: t('rule.changeTypeTitle'), text: t('rule.changeTypeText'), confirmLabel: t('rule.changeType') }).then(function (ok) { if (ok) { showTypeStep(); } });
                     } else {
                         showTypeStep();
                     }
-                } }, 'Change'));
+                } }, t('common.change')));
 
             // Field
-            var picker = fieldPicker(fields, draft.fieldPath, { emptyLabel: type.requiresField ? 'Choose a field…' : 'No field (whole object)' });
-            var fieldRow = field({ name: 'fieldPath', label: 'Field', required: type.requiresField, optional: !type.requiresField,
-                help: 'Localized fields are checked per language. Fields in bricks, field collections and the classification store are listed by group.' }, picker.select);
+            var picker = fieldPicker(fields, draft.fieldPath, { emptyLabel: type.requiresField ? t('fields.choose') : t('fields.none') });
+            var fieldRow = field({ name: 'fieldPath', label: t('rule.field'), required: type.requiresField, optional: !type.requiresField,
+                help: t('rule.fieldHelp') }, picker.select);
             if (picker.firstChild) { fieldRow.insertBefore(picker.firstChild, picker.select); }
             var fieldHint = h('p', { class: 'dq-hint', hidden: true });
             fieldRow.appendChild(fieldHint);
@@ -1734,8 +1761,8 @@
             // Weight and impact
             var weightInput = input({ type: 'number', min: 0.1, max: 1000, step: 'any', value: draft.weight, inputmode: 'decimal', class: 'dq-input dq-input--short' });
             var shareText = h('p', { class: 'dq-impact', 'aria-live': 'polite' });
-            var presetGroup = h('div', { class: 'dq-presets', role: 'group', 'aria-label': 'Weight presets' }, WEIGHT_PRESETS.map(function (pr) {
-                return h('button', { type: 'button', class: 'dq-chip', dataset: { value: pr.value }, onclick: function () { weightInput.value = pr.value; weightInput.dispatchEvent(new Event('input', { bubbles: true })); } }, pr.label + ' · ' + pr.value);
+            var presetGroup = h('div', { class: 'dq-presets', role: 'group', 'aria-label': t('weight.presets') }, WEIGHT_PRESETS.map(function (pr) {
+                return h('button', { type: 'button', class: 'dq-chip', dataset: { value: pr.value }, onclick: function () { weightInput.value = pr.value; weightInput.dispatchEvent(new Event('input', { bubbles: true })); } }, pr.label + ' · ' + fmtWeight(pr.value));
             }));
             function syncShare() {
                 var w = parseFloat(weightInput.value);
@@ -1744,24 +1771,24 @@
                 var total = others + (draft.active ? draft.weight : 0);
                 var share = total > 0 && draft.active ? draft.weight / total * 100 : 0;
                 shareText.textContent = draft.active
-                    ? 'This rule will be worth about ' + fmtScore(share) + '% of the score (' + fmtWeight(draft.weight) + ' of a total weight of ' + fmtWeight(total) + ').'
-                    : 'The rule is off, so it doesn\'t count towards the score.';
+                    ? t('weight.share', { pct: fmtPct(share), weight: fmtWeight(draft.weight), total: fmtWeight(total) })
+                    : t('weight.off');
                 presetGroup.querySelectorAll('.dq-chip').forEach(function (c) { c.setAttribute('aria-pressed', String(Number(c.dataset.value) === draft.weight)); });
             }
             weightInput.addEventListener('input', function () { dirty = true; syncShare(); validateSoon(); });
 
-            var blocking = toggle('Block publishing when this rule fails', !!draft.blocking);
+            var blocking = toggle(t('rule.blockPublish'), !!draft.blocking);
             blocking.input.addEventListener('change', function () { draft.blocking = blocking.input.checked; dirty = true; });
-            var active = toggle('Rule is active', draft.active !== false);
+            var active = toggle(t('rule.active'), draft.active !== false);
             active.input.addEventListener('change', function () { draft.active = active.input.checked; dirty = true; syncShare(); });
 
             // Advanced
-            var nameInput = input({ value: draft.name || '', maxlength: 190, placeholder: 'Created from the field and check if empty' });
+            var nameInput = input({ value: draft.name || '', maxlength: 190, placeholder: t('rule.namePlaceholder') });
             nameInput.addEventListener('input', function () { draft.name = nameInput.value; dirty = true; });
             var scope = select([
-                { value: 'auto', label: 'Automatic: per language for localized fields' },
-                { value: 'each', label: 'Run once for every language' },
-                { value: 'none', label: 'Language-independent' }
+                { value: 'auto', label: t('scope.auto') },
+                { value: 'each', label: t('scope.each') },
+                { value: 'none', label: t('scope.none') }
             ], draft.localeScope || 'auto');
             scope.addEventListener('change', function () { draft.localeScope = scope.value; dirty = true; syncLocalized(); });
             var localeBoxes = h('div', { class: 'dq-checkgrid' });
@@ -1772,9 +1799,9 @@
                 return c.input;
             });
             var localeRow = h('fieldset', { class: 'dq-fieldset dq-field', dataset: { field: 'locales' } },
-                h('legend', { class: 'dq-label', text: 'Only these languages' }),
-                h('p', { class: 'dq-help', text: 'Leave all unticked to use the languages of the profile.' }), localeBoxes);
-            var msgInput = h('textarea', { class: 'dq-input', rows: 2, maxlength: 500, placeholder: 'e.g. Add at least 3 product images so the gallery looks complete.' });
+                h('legend', { class: 'dq-label', text: t('rule.onlyLanguages') }),
+                h('p', { class: 'dq-help', text: t('rule.onlyLanguagesHelp') }), localeBoxes);
+            var msgInput = h('textarea', { class: 'dq-input', rows: 2, maxlength: 500, placeholder: t('rule.messagePlaceholder') });
             msgInput.value = draft.message || '';
             msgInput.addEventListener('input', function () { draft.message = msgInput.value; dirty = true; });
 
@@ -1784,8 +1811,8 @@
                 localeRow.hidden = !(localized || scope.value === 'each');
                 fieldHint.hidden = !info;
                 if (info) {
-                    fieldHint.textContent = (localized ? 'Checked separately for every language; the rule scores the share of languages that pass.' : 'Checked once per object.')
-                        + (info.mandatory ? ' This field is mandatory in the class.' : '');
+                    fieldHint.textContent = (localized ? t('rule.hintLocalized') : t('rule.hintOnce'))
+                        + (info.mandatory ? ' ' + t('rule.hintMandatory') : '');
                 }
             }
             syncLocalized();
@@ -1797,22 +1824,20 @@
             append(form, [
                 stepper(2),
                 typeSummary,
-                h('h3', { class: 'dq-formsection', text: '1. Field' }),
+                h('h3', { class: 'dq-formsection', text: t('rule.section', { n: 1, title: t('rule.field') }) }),
                 fieldRow,
-                type.options.some(function (o) { return !o.advanced; }) ? [h('h3', { class: 'dq-formsection', text: '2. Settings' }), basicOpts] : null,
-                type.options.some(function (o) { return o.advanced; }) ? h('details', { class: 'dq-advanced' }, h('summary', null, 'More settings'), advOpts) : null,
-                h('h3', { class: 'dq-formsection', text: (type.options.some(function (o) { return !o.advanced; }) ? '3' : '2') + '. Weight' }),
-                field({ name: 'weight', label: 'Weight', help: 'Higher weight means the rule counts more. Pick a preset or type any number.' }, weightInput),
+                type.options.some(function (o) { return !o.advanced; }) ? [h('h3', { class: 'dq-formsection', text: t('rule.section', { n: 2, title: t('rule.settings') }) }), basicOpts] : null,
+                type.options.some(function (o) { return o.advanced; }) ? h('details', { class: 'dq-advanced' }, h('summary', null, t('rule.moreSettings')), advOpts) : null,
+                h('h3', { class: 'dq-formsection', text: t('rule.section', { n: type.options.some(function (o) { return !o.advanced; }) ? 3 : 2, title: t('col.weight') }) }),
+                field({ name: 'weight', label: t('col.weight'), help: t('weight.help') }, weightInput),
                 presetGroup, shareText,
-                h('div', { class: 'dq-field' }, blocking, h('p', { class: 'dq-help', text: profile.blockPublish
-                    ? 'A failing blocking rule stops a published object from being saved, whatever its score.'
-                    : 'Publishing checks are off for this profile. Turn them on in the profile settings for this to take effect.' })),
+                h('div', { class: 'dq-field' }, blocking, h('p', { class: 'dq-help', text: profile.blockPublish ? t('rule.blockingHelpOn') : t('rule.blockingHelpOff') })),
                 h('div', { class: 'dq-field' }, active),
-                h('details', { class: 'dq-advanced' }, h('summary', null, 'Name, languages and message'),
-                    field({ name: 'name', label: 'Rule name', optional: true }, nameInput),
-                    field({ name: 'localeScope', label: 'Languages', help: '"Every language" is useful for rules on fields that are not localized but should be checked per market.' }, scope),
+                h('details', { class: 'dq-advanced' }, h('summary', null, t('rule.advanced')),
+                    field({ name: 'name', label: t('rule.name'), optional: true }, nameInput),
+                    field({ name: 'localeScope', label: t('overview.languages'), help: t('scope.help') }, scope),
                     localeRow,
-                    field({ name: 'message', label: 'Message when it fails', optional: true, help: 'Shown to editors next to the object. Tell them how to fix it. {field} is replaced with the field name.' }, msgInput)),
+                    field({ name: 'message', label: t('rule.message'), optional: true, help: t('rule.messageHelp') }, msgInput)),
                 tester
             ]);
             d.body.appendChild(form);
@@ -1846,7 +1871,7 @@
                     var shown = {};
                     Object.keys(e.errors).forEach(function (k) { if (form.querySelector('.dq-field[data-field="' + cssEscape(k) + '"].is-touched')) { shown[k] = e.errors[k]; } });
                     form.querySelectorAll('.dq-field.has-error').forEach(function (f) { if (!shown[f.dataset.field] && f.setError) { f.setError(''); } });
-                    Object.keys(shown).forEach(function (k) { var t = form.querySelector('.dq-field[data-field="' + cssEscape(k) + '"]'); if (t && t.setError) { t.setError(shown[k]); } });
+                    Object.keys(shown).forEach(function (k) { var target = form.querySelector('.dq-field[data-field="' + cssEscape(k) + '"]'); if (target && target.setError) { target.setError(shown[k]); } });
                 });
             }, 500);
             form.addEventListener('focusout', function (e) {
@@ -1854,12 +1879,12 @@
                 if (f) { f.classList.add('is-touched'); validateSoon(); }
             });
 
-            var save = h('button', { type: 'button', class: 'dq-btn dq-btn--primary', text: isNew ? 'Add rule' : 'Save rule' });
+            var save = h('button', { type: 'button', class: 'dq-btn dq-btn--primary', text: isNew ? t('rule.add') : t('rule.save') });
             save.addEventListener('click', function () {
                 var data = collect();
                 var errs = {};
-                if (type.requiresField && !data.fieldPath) { errs.fieldPath = 'Choose the field to check.'; }
-                if (!(data.weight > 0)) { errs.weight = 'Weight must be more than 0.'; }
+                if (type.requiresField && !data.fieldPath) { errs.fieldPath = t('rule.errField'); }
+                if (!(data.weight > 0)) { errs.weight = t('rule.errWeight'); }
                 if (Object.keys(errs).length) { applyErrors(form, errs); return; }
                 validating += 1;
                 var req = rule ? api('PUT', '/rules/' + rule.id, data) : api('POST', '/profiles/' + profile.id + '/rules', data);
@@ -1867,7 +1892,7 @@
                     dirty = false;
                     d.close();
                     onSaved(r.profile);
-                    toast(isNew ? 'Rule added. Existing scores are marked outdated until you recalculate.' : 'Rule saved. Existing scores are marked outdated until you recalculate.');
+                    toast(isNew ? t('rule.added') : t('rule.saved'));
                 }, function (e) {
                     var rest = applyErrors(form, e.errors);
                     var adv = form.querySelector('.has-error');
@@ -1879,7 +1904,7 @@
                 });
             });
             append(d.foot, [
-                isNew ? h('button', { type: 'button', class: 'dq-btn', text: 'Back', onclick: showTypeStep }) : h('button', { type: 'button', class: 'dq-btn', text: 'Cancel', onclick: d.close }),
+                isNew ? h('button', { type: 'button', class: 'dq-btn', text: t('common.back'), onclick: showTypeStep }) : h('button', { type: 'button', class: 'dq-btn', text: t('common.cancel'), onclick: d.close }),
                 save]);
             (type.requiresField && !draft.fieldPath ? picker.select : save).focus();
         }
@@ -1893,33 +1918,33 @@
         var set = function (v) { options[o.name] = v; onChange(); };
 
         if (o.type === 'boolean') {
-            var t = toggle(o.label, !!value);
-            t.input.addEventListener('change', function () { set(t.input.checked); });
-            var wrap = h('div', { class: 'dq-field', dataset: { field: name } }, t, o.help ? h('p', { class: 'dq-help', text: o.help }) : null, h('p', { class: 'dq-error', hidden: true }));
+            var sw = toggle(o.label, !!value);
+            sw.input.addEventListener('change', function () { set(sw.input.checked); });
+            var wrap = h('div', { class: 'dq-field', dataset: { field: name } }, sw, o.help ? h('p', { class: 'dq-help', text: o.help }) : null, h('p', { class: 'dq-error', hidden: true }));
             wrap.setError = function (msg) { var e = wrap.querySelector('.dq-error'); e.textContent = msg || ''; e.hidden = !msg; wrap.classList.toggle('has-error', !!msg); };
             return wrap;
         }
         if (o.type === 'select') {
             var choices = o.choices.slice();
             if (!o.required || value === undefined || value === null || value === '') {
-                choices.unshift({ value: '', label: o.required ? 'Choose…' : 'Any' });
+                choices.unshift({ value: '', label: o.required ? t('opt.choose') : t('opt.any') });
             }
             ctl = select(choices, value === undefined || value === null ? '' : value);
             ctl.addEventListener('change', function () { set(ctl.value); });
         } else if (o.type === 'field') {
-            var fp = fieldPicker(fields, value || '', { emptyLabel: 'Choose a field…' });
+            var fp = fieldPicker(fields, value || '', { emptyLabel: t('fields.choose') });
             ctl = fp.select;
             ctl.addEventListener('change', function () { set(ctl.value); });
             var row = field({ name: name, label: o.label, required: o.required, optional: !o.required, help: o.help }, ctl);
             if (fp.firstChild) { row.insertBefore(fp.firstChild, ctl); }
             return row;
         } else if (o.type === 'tags') {
-            ctl = h('textarea', { class: 'dq-input', rows: 3, placeholder: o.placeholder || 'One value per line' });
+            ctl = h('textarea', { class: 'dq-input', rows: 3, placeholder: o.placeholder || t('opt.onePerLine') });
             ctl.value = Array.isArray(value) ? value.join('\n') : (value || '');
             ctl.addEventListener('input', function () {
                 set(ctl.value.split(/\n/).map(function (x) { return x.trim(); }).filter(Boolean));
             });
-            return field({ name: name, label: o.label, required: o.required, optional: !o.required, help: (o.help ? o.help + ' ' : '') + 'One value per line.' }, ctl);
+            return field({ name: name, label: o.label, required: o.required, optional: !o.required, help: (o.help ? o.help + ' ' : '') + t('opt.onePerLineHelp') }, ctl);
         } else if (o.type === 'textarea') {
             ctl = h('textarea', { class: 'dq-input dq-input--mono', rows: 3, placeholder: o.placeholder || '' });
             ctl.value = value === undefined || value === null ? '' : (typeof value === 'object' ? JSON.stringify(value) : String(value));
@@ -1936,11 +1961,11 @@
 
     // Lets the editor run the unsaved rule against one real object.
     function ruleTester(profile, collect) {
-        var q = input({ type: 'search', placeholder: 'Search by key, path or ID', 'aria-label': 'Find an object to test with', autocomplete: 'off' });
-        var results = h('ul', { class: 'dq-picklist', role: 'listbox', 'aria-label': 'Objects', hidden: true });
+        var q = input({ type: 'search', placeholder: t('test.searchPlaceholder'), 'aria-label': t('test.searchAria'), autocomplete: 'off' });
+        var results = h('ul', { class: 'dq-picklist', role: 'listbox', 'aria-label': t('nav.objects'), hidden: true });
         var chosen = null;
-        var chosenLabel = h('span', { class: 'dq-muted', text: 'No object picked yet' });
-        var run = h('button', { type: 'button', class: 'dq-btn', disabled: true }, icon('play'), 'Run test');
+        var chosenLabel = h('span', { class: 'dq-muted', text: t('test.nothingPicked') });
+        var run = h('button', { type: 'button', class: 'dq-btn', disabled: true }, icon('play'), t('test.run'));
         var out = h('div', { class: 'dq-testresult', 'aria-live': 'polite' });
 
         var search = debounce(function () {
@@ -1948,7 +1973,7 @@
                 clear(results);
                 results.hidden = false;
                 if (!r.items.length) {
-                    results.appendChild(h('li', { class: 'dq-picklist__empty', text: 'No objects found.' }));
+                    results.appendChild(h('li', { class: 'dq-picklist__empty', text: t('test.noObjects') }));
                     return;
                 }
                 r.items.forEach(function (o) {
@@ -1973,37 +1998,37 @@
                 out.appendChild(resultLine(r.result, true));
             }, function (e) {
                 out.appendChild(h('div', { class: 'dq-alert dq-alert--danger' }, icon('alert'), h('div', { class: 'dq-alert__body' },
-                    h('strong', { text: 'The test could not run' }),
+                    h('strong', { text: t('test.failed') }),
                     h('p', { text: e.errors ? Object.keys(e.errors).map(function (k) { return e.errors[k]; }).join(' ') : e.message }))));
             });
         });
 
         return h('details', { class: 'dq-advanced dq-tester' },
-            h('summary', null, 'Test on an object'),
-            h('p', { class: 'dq-help', text: 'Runs the rule as it is now, without saving, against one object.' }),
+            h('summary', null, t('test.title')),
+            h('p', { class: 'dq-help', text: t('test.help') }),
             h('div', { class: 'dq-tester__row' }, h('div', { class: 'dq-tester__search' }, q, results), run),
-            h('p', { class: 'dq-tester__chosen' }, 'Testing with: ', chosenLabel),
+            h('p', { class: 'dq-tester__chosen' }, t('test.with') + ' ', chosenLabel),
             out);
     }
 
     var STATUS = {
-        passed: { label: 'Passes', cls: 'good', icon: 'check' },
-        partial: { label: 'Partly passes', cls: 'warn', icon: 'info' },
-        failed: { label: 'Fails', cls: 'bad', icon: 'x' },
-        not_applicable: { label: 'Does not apply', cls: 'neutral', icon: 'info' },
-        error: { label: 'Could not run', cls: 'bad', icon: 'alert' }
+        passed: { label: t('status.passes'), cls: 'good', icon: 'check' },
+        partial: { label: t('status.partly'), cls: 'warn', icon: 'info' },
+        failed: { label: t('status.fails'), cls: 'bad', icon: 'x' },
+        not_applicable: { label: t('status.notApplicable'), cls: 'neutral', icon: 'info' },
+        error: { label: t('status.error'), cls: 'bad', icon: 'alert' }
     };
 
     function resultLine(r, detailed) {
         var st = STATUS[r.status] || STATUS.error;
         var msgs = (r.failures || []).map(function (f) {
-            return h('li', null, f.locale ? h('span', { class: 'dq-tag', text: String(f.locale).toUpperCase() }) : null, ' ', f.message || 'Does not meet the rule.');
+            return h('li', null, f.locale ? h('span', { class: 'dq-tag', text: String(f.locale).toUpperCase() }) : null, ' ', f.message || t('status.doesNotMeet'));
         });
         var locales = r.localeRatios ? Object.keys(r.localeRatios) : [];
         return h('div', { class: 'dq-result dq-result--' + st.cls },
             h('div', { class: 'dq-result__head' },
                 h('span', { class: 'dq-badge dq-badge--' + st.cls }, icon(st.icon), st.label),
-                r.status === 'partial' || (detailed && r.status !== 'not_applicable') ? h('span', { class: 'dq-muted', text: Math.round(r.ratio * 100) + '% of this rule\'s weight earned' }) : null),
+                r.status === 'partial' || (detailed && r.status !== 'not_applicable') ? h('span', { class: 'dq-muted', text: t('test.earned', { pct: fmtPct(Math.round(r.ratio * 100)) }) }) : null),
             msgs.length ? h('ul', { class: 'dq-result__msgs' }, msgs) : null,
             detailed && locales.length > 1 ? h('p', { class: 'dq-result__locales' }, locales.map(function (l) {
                 var ok = r.localeRatios[l] >= 1;
@@ -2014,11 +2039,11 @@
     /* ------------------------------------------------------------------ objects */
 
     var STATUS_FILTERS = [
-        { value: '', label: 'All objects' },
-        { value: 'failing', label: 'Below target' },
-        { value: 'passing', label: 'Passing' },
-        { value: 'blocked', label: 'Blocked from publishing' },
-        { value: 'stale', label: 'Outdated scores' }
+        { value: '', label: t('filter.all') },
+        { value: 'failing', label: t('status.belowTarget') },
+        { value: 'passing', label: t('kpi.passing') },
+        { value: 'blocked', label: t('kpi.blocked') },
+        { value: 'stale', label: t('status.outdatedScores') }
     ];
 
     function pageObjects(ctx) {
@@ -2046,35 +2071,35 @@
             go('/objects', state);
         };
 
-        var csv = h('a', { class: 'dq-btn', href: url('/api/profiles/' + profile.id + '/export.csv'), download: '' }, icon('download'), 'Download CSV');
-        var head = pageHead('Objects', 'Find what to fix first. Select an object to see which rules fail and why.',
+        var csv = h('a', { class: 'dq-btn', href: url('/api/profiles/' + profile.id + '/export.csv'), download: '' }, icon('download'), t('objects.csv'));
+        var head = pageHead(t('nav.objects'), t('objects.intro'),
             [profilePicker(profiles, profile, function (id) { go('/objects', { profile: id }); }), csv]);
 
-        var search = input({ type: 'search', value: state.q, placeholder: 'Key, path or ID', 'aria-label': 'Search objects' });
+        var search = input({ type: 'search', value: state.q, placeholder: t('objects.searchPlaceholder'), 'aria-label': t('objects.searchAria') });
         search.addEventListener('input', debounce(function () { update({ q: search.value.trim() }); }, 450));
-        var status = select(STATUS_FILTERS, state.status, { 'aria-label': 'Status' });
+        var status = select(STATUS_FILTERS, state.status, { 'aria-label': t('col.status') });
         status.addEventListener('change', function () { update({ status: status.value }); });
-        var min = input({ type: 'number', min: 0, max: 100, value: state.min, placeholder: '0', class: 'dq-input dq-input--tiny', 'aria-label': 'Minimum score' });
-        var max = input({ type: 'number', min: 0, max: 100, value: state.max, placeholder: '100', class: 'dq-input dq-input--tiny', 'aria-label': 'Maximum score' });
+        var min = input({ type: 'number', min: 0, max: 100, value: state.min, placeholder: '0', class: 'dq-input dq-input--tiny', 'aria-label': t('objects.minScore') });
+        var max = input({ type: 'number', min: 0, max: 100, value: state.max, placeholder: '100', class: 'dq-input dq-input--tiny', 'aria-label': t('objects.maxScore') });
         var applyRange = debounce(function () { update({ min: min.value, max: max.value }); }, 600);
         min.addEventListener('input', applyRange);
         max.addEventListener('input', applyRange);
-        var ruleSel = select([{ value: '', label: 'Any rule' }].concat(profile.rules.map(function (r) { return { value: r.id, label: r.name }; })), state.ruleId, { 'aria-label': 'Failing rule' });
+        var ruleSel = select([{ value: '', label: t('objects.anyRule') }].concat(profile.rules.map(function (r) { return { value: r.id, label: r.name }; })), state.ruleId, { 'aria-label': t('objects.failingRule') });
         ruleSel.addEventListener('change', function () { update({ ruleId: ruleSel.value }); });
         var locales = profile.locales.length ? profile.locales : [];
-        var localeSel = locales.length ? select([{ value: '', label: 'Overall' }].concat(locales.map(function (l) { return { value: l, label: l.toUpperCase() }; })), state.locale, { 'aria-label': 'Language' }) : null;
+        var localeSel = locales.length ? select([{ value: '', label: t('objects.overall') }].concat(locales.map(function (l) { return { value: l, label: l.toUpperCase() }; })), state.locale, { 'aria-label': t('objects.language') }) : null;
         if (localeSel) { localeSel.addEventListener('change', function () { update({ locale: localeSel.value }); }); }
 
         var hasFilters = state.q || state.status || state.min || state.max || state.ruleId || state.locale;
         var filters = h('form', { class: 'dq-filters', role: 'search', onsubmit: function (e) { e.preventDefault(); } },
-            filterItem('Search', search, 'dq-filters__grow'),
-            filterItem('Status', status),
-            filterItem('Score', h('span', { class: 'dq-range' }, min, h('span', { 'aria-hidden': 'true', text: '–' }), max)),
-            filterItem('Failing rule', ruleSel),
-            localeSel ? filterItem('Language', localeSel) : null,
-            hasFilters ? h('button', { type: 'button', class: 'dq-btn dq-btn--ghost dq-btn--sm', onclick: function () { go('/objects', { profile: profile.id, status: '' }); } }, icon('x'), 'Clear filters') : null);
+            filterItem(t('objects.search'), search, 'dq-filters__grow'),
+            filterItem(t('col.status'), status),
+            filterItem(t('col.score'), h('span', { class: 'dq-range' }, min, h('span', { 'aria-hidden': 'true', text: '–' }), max)),
+            filterItem(t('objects.failingRule'), ruleSel),
+            localeSel ? filterItem(t('objects.language'), localeSel) : null,
+            hasFilters ? h('button', { type: 'button', class: 'dq-btn dq-btn--ghost dq-btn--sm', onclick: function () { go('/objects', { profile: profile.id, status: '' }); } }, icon('x'), t('objects.clearFilters')) : null);
 
-        var results = h('div', { class: 'dq-card dq-card--flush' }, loading('Loading objects…'));
+        var results = h('div', { class: 'dq-card dq-card--flush' }, loading(t('objects.loading')));
 
         api('GET', '/profiles/' + profile.id + '/objects', undefined, {
             q: state.q, status: state.status, min: state.min, max: state.max, ruleId: state.ruleId, locale: state.locale,
@@ -2084,11 +2109,11 @@
             clear(results);
             var pages = Math.max(1, Math.ceil(r.total / r.limit));
             results.appendChild(h('div', { class: 'dq-tablebar' },
-                h('h2', { class: 'dq-tablebar__title', text: plural(r.total, 'object') }),
-                h('span', { class: 'dq-muted', text: state.locale ? 'Scores for ' + state.locale.toUpperCase() : 'Overall scores' })));
+                h('h2', { class: 'dq-tablebar__title', text: tn('n.objects', r.total) }),
+                h('span', { class: 'dq-muted', text: state.locale ? t('objects.scoresFor', { locale: state.locale.toUpperCase() }) : t('objects.overallScores') })));
             if (!r.items.length) {
-                results.appendChild(emptyState({ compact: true, icon: 'search', title: hasFilters ? 'No objects match these filters' : 'No scored objects yet',
-                    text: hasFilters ? 'Try a wider score range or clear the filters.' : 'Objects get a score when they are saved or when you calculate scores for the profile.' }));
+                results.appendChild(emptyState({ compact: true, icon: 'search', title: hasFilters ? t('objects.noMatchTitle') : t('objects.noneTitle'),
+                    text: hasFilters ? t('objects.noMatchText') : t('objects.noneText') }));
                 return;
             }
             var sortHeader = function (key, label, cls) {
@@ -2100,30 +2125,30 @@
             };
             var table = h('table', { class: 'dq-table' },
                 h('thead', null, h('tr', null,
-                    sortHeader('key', 'Object'),
-                    sortHeader('score', 'Score', 'dq-col-score'),
-                    sortHeader('failed', 'Failed rules', 'dq-num'),
-                    h('th', { scope: 'col', text: 'Status' }),
-                    sortHeader('calculated', 'Calculated'),
-                    h('th', { scope: 'col' }, h('span', { class: 'dq-sr', text: 'Details' })))),
+                    sortHeader('key', t('col.object')),
+                    sortHeader('score', t('col.score'), 'dq-col-score'),
+                    sortHeader('failed', t('col.failedRules'), 'dq-num'),
+                    h('th', { scope: 'col', text: t('col.status') }),
+                    sortHeader('calculated', t('col.calculated')),
+                    h('th', { scope: 'col' }, h('span', { class: 'dq-sr', text: t('objects.details') })))),
                 h('tbody', null, r.items.map(function (o) {
                     return h('tr', null,
                         h('td', null, h('div', { class: 'dq-objcell' },
                             objectLink(o.id, o.key || ('#' + o.id)),
                             h('span', { class: 'dq-objcell__path', text: o.path + '  ·  #' + o.id }),
-                            o.published ? null : h('span', { class: 'dq-tag', text: 'Unpublished' }))),
+                            o.published ? null : h('span', { class: 'dq-tag', text: t('object.unpublished') }))),
                         h('td', { class: 'dq-col-score' }, scoreCell(o.score, profile.passThreshold)),
                         h('td', { class: 'dq-num' }, String(o.failedRules),
-                            o.blockingFailures ? h('span', { class: 'dq-tag dq-tag--danger', title: 'Blocking rules failing' }, icon('lock'), String(o.blockingFailures)) : null),
+                            o.blockingFailures ? h('span', { class: 'dq-tag dq-tag--danger', title: t('object.blockingFailing') }, icon('lock'), String(o.blockingFailures)) : null),
                         h('td', null, statusChips(o, profile.passThreshold)),
                         h('td', { class: 'dq-nowrap', title: fmtDateTime(o.calculatedAt) }, fmtDate(o.calculatedAt)),
-                        h('td', { class: 'dq-col-actions' }, h('button', { type: 'button', class: 'dq-btn dq-btn--sm', onclick: function () { openObjectDrawer(o.id, profile.id); } }, 'Details')));
+                        h('td', { class: 'dq-col-actions' }, h('button', { type: 'button', class: 'dq-btn dq-btn--sm', onclick: function () { openObjectDrawer(o.id, profile.id); } }, t('objects.details'))));
                 })));
             results.appendChild(h('div', { class: 'dq-tablewrap' }, table));
-            results.appendChild(h('nav', { class: 'dq-pager', 'aria-label': 'Pages' },
-                h('button', { type: 'button', class: 'dq-btn dq-btn--sm', disabled: state.page <= 1, onclick: function () { update({ page: state.page - 1 }, true); } }, icon('back'), 'Previous'),
-                h('span', { class: 'dq-pager__info', text: 'Page ' + state.page + ' of ' + pages }),
-                h('button', { type: 'button', class: 'dq-btn dq-btn--sm', disabled: state.page >= pages, onclick: function () { update({ page: state.page + 1 }, true); } }, 'Next', icon('chevron'))));
+            results.appendChild(h('nav', { class: 'dq-pager', 'aria-label': t('pager.pages') },
+                h('button', { type: 'button', class: 'dq-btn dq-btn--sm', disabled: state.page <= 1, onclick: function () { update({ page: state.page - 1 }, true); } }, icon('back'), t('pager.previous')),
+                h('span', { class: 'dq-pager__info', text: t('pager.info', { page: fmtNumber(state.page), pages: fmtNumber(pages) }) }),
+                h('button', { type: 'button', class: 'dq-btn dq-btn--sm', disabled: state.page >= pages, onclick: function () { update({ page: state.page + 1 }, true); } }, t('pager.next'), icon('chevron'))));
         }).catch(function (e) {
             if (!ctx.alive()) { return; }
             clear(results);
@@ -2145,28 +2170,28 @@
     }
 
     function openObjectDrawer(objectId, profileId) {
-        var d = drawer({ title: 'Object #' + objectId, subtitle: 'Live check against the current data' });
+        var d = drawer({ title: t('drawer.object', { id: objectId }), subtitle: t('drawer.live') });
         d.el.classList.add('dq-drawer--wide');
         var body = d.body;
         var load = function (method) {
             clear(body);
-            body.appendChild(loading('Checking the object…'));
+            body.appendChild(loading(t('drawer.checking')));
             return api(method, '/objects/' + objectId + (method === 'POST' ? '/recalculate' : '/quality')).then(function (r) {
-                d.title.textContent = r.object.key || ('Object #' + objectId);
+                d.title.textContent = r.object.key || t('drawer.object', { id: objectId });
                 d.subtitle.textContent = r.object.path + ' · ' + (r.object.className || '') + ' · #' + r.object.id;
                 clear(body);
                 append(body, objectQualityView(r, { focusProfile: profileId }));
                 return r;
             }, function (e) { clear(body); body.appendChild(errorBox(e, function () { load('GET'); })); throw e; });
         };
-        var recalc = h('button', { type: 'button', class: 'dq-btn dq-btn--primary' }, icon('refresh'), 'Save new score');
+        var recalc = h('button', { type: 'button', class: 'dq-btn dq-btn--primary' }, icon('refresh'), t('drawer.saveScore'));
         recalc.addEventListener('click', function () {
-            withBusy(recalc, load('POST')).then(function () { toast('Score saved.'); }, function () {});
+            withBusy(recalc, load('POST')).then(function () { toast(t('drawer.saved')); }, function () {});
         });
         append(d.foot, [
-            h('button', { type: 'button', class: 'dq-btn', onclick: function () { if (openInClassicAdmin(objectId)) { d.close(); } else { location.href = objectUrl(objectId); } } }, icon('external'), 'Open object'),
+            h('button', { type: 'button', class: 'dq-btn', onclick: function () { if (openInClassicAdmin(objectId)) { d.close(); } else { location.href = objectUrl(objectId); } } }, icon('external'), t('drawer.open')),
             h('span', { class: 'dq-spacer' }),
-            h('button', { type: 'button', class: 'dq-btn', text: 'Close', onclick: d.close }),
+            h('button', { type: 'button', class: 'dq-btn', text: t('common.close'), onclick: d.close }),
             recalc]);
         load('GET').catch(function () {});
     }
@@ -2175,9 +2200,9 @@
     function objectQualityView(r, opts) {
         opts = opts || {};
         if (!r.profiles.length) {
-            return emptyState({ compact: true, icon: 'list', title: 'No quality profile for this class',
-                text: CAN_MANAGE ? 'Create a profile for the "' + (r.object.className || 'object') + '" class to start scoring these objects.' : 'Nobody has set up a quality profile for this class yet.',
-                actions: CAN_MANAGE && !BOOT.embed ? h('a', { href: '#/profiles/new', class: 'dq-btn' }, 'Create profile') : null });
+            return emptyState({ compact: true, icon: 'list', title: t('oq.noProfileTitle'),
+                text: CAN_MANAGE ? t('oq.noProfileManage', { className: r.object.className || t('oq.object') }) : t('oq.noProfileView'),
+                actions: CAN_MANAGE && !BOOT.embed ? h('a', { href: '#/profiles/new', class: 'dq-btn' }, t('profile.create')) : null });
         }
         var stored = {};
         (r.stored || []).forEach(function (s) { stored[s.profileId] = s; });
@@ -2199,26 +2224,26 @@
                     h('div', { class: 'dq-objprofile__title' },
                         h('h3', { text: ev.profileName }),
                         h('p', null, ev.passed
-                            ? h('span', { class: 'dq-badge dq-badge--good' }, icon('check'), 'Meets the target of ' + fmtScore(ev.passThreshold))
+                            ? h('span', { class: 'dq-badge dq-badge--good' }, icon('check'), t('oq.meets', { score: fmtScore(ev.passThreshold) }))
                             : (ev.score >= ev.passThreshold && ev.blockingFailures
                                 // the score is high enough; what stops it from passing is a blocking rule
-                                ? h('span', { class: 'dq-badge dq-badge--bad' }, icon('lock'), ev.blockingFailures === 1 ? 'A blocking rule fails' : ev.blockingFailures + ' blocking rules fail')
-                                : h('span', { class: 'dq-badge dq-badge--bad' }, icon('x'), 'Below the target of ' + fmtScore(ev.passThreshold)))),
+                                ? h('span', { class: 'dq-badge dq-badge--bad' }, icon('lock'), tn('oq.blockingFail', ev.blockingFailures))
+                                : h('span', { class: 'dq-badge dq-badge--bad' }, icon('x'), t('oq.below', { score: fmtScore(ev.passThreshold) })))),
                         locales.length ? h('p', { class: 'dq-localescores' }, locales.map(function (l) {
                             var b = band(ev.localeScores[l], ev.passThreshold);
                             return h('span', { class: 'dq-tag dq-band--' + b.key, title: b.label }, l.toUpperCase() + ' ' + fmtScore(ev.localeScores[l]));
                         })) : null,
                         saved && Math.abs(saved.score - ev.score) >= 0.05
-                            ? h('p', { class: 'dq-muted', text: 'Saved score: ' + fmtScore(saved.score) + (saved.stale ? ' (outdated)' : '') + '. It updates when the object is saved.' })
+                            ? h('p', { class: 'dq-muted', text: t(saved.stale ? 'oq.savedStale' : 'oq.saved', { score: fmtScore(saved.score) }) })
                             : null)));
 
             if (ev.publishBlockReason) {
                 section.appendChild(h('div', { class: 'dq-alert dq-alert--warning' }, icon('lock'), h('div', { class: 'dq-alert__body' },
-                    h('strong', { text: 'Publishing is blocked' }), h('p', { text: ev.publishBlockReason }))));
+                    h('strong', { text: t('oq.publishBlocked') }), h('p', { text: ev.publishBlockReason }))));
             }
 
             if (issues.length) {
-                section.appendChild(h('h4', { class: 'dq-objprofile__sub', text: 'To fix (' + issues.length + ')' }));
+                section.appendChild(h('h4', { class: 'dq-objprofile__sub', text: t('oq.toFix', { n: fmtNumber(issues.length) }) }));
                 section.appendChild(h('ul', { class: 'dq-issues' }, issues.map(function (x) {
                     var gain = total ? x.weight * (1 - x.ratio) / total * 100 : 0;
                     var st = STATUS[x.status];
@@ -2228,29 +2253,29 @@
                             h('div', { class: 'dq-issue__title' },
                                 h('strong', { text: x.name }),
                                 h('span', { class: 'dq-sr', text: ' (' + st.label + ')' }),
-                                x.blocking ? h('span', { class: 'dq-tag dq-tag--danger' }, icon('lock'), 'Blocking') : null),
+                                x.blocking ? h('span', { class: 'dq-tag dq-tag--danger' }, icon('lock'), t('rule.blocking')) : null),
                             h('p', { class: 'dq-issue__meta', text: [x.fieldLabel, x.typeLabel].filter(Boolean).join(' · ') }),
                             x.failures && x.failures.length ? h('ul', { class: 'dq-issue__msgs' }, x.failures.map(function (f) {
-                                return h('li', null, f.locale ? h('span', { class: 'dq-tag', text: String(f.locale).toUpperCase() }) : null, ' ', f.message || 'Does not meet the rule.');
+                                return h('li', null, f.locale ? h('span', { class: 'dq-tag', text: String(f.locale).toUpperCase() }) : null, ' ', f.message || t('status.doesNotMeet'));
                             })) : null),
-                        h('span', { class: 'dq-issue__gain', title: 'Score points gained when fixed' }, '+' + fmtScore(gain)));
+                        h('span', { class: 'dq-issue__gain', title: t('oq.gain') }, '+' + fmtScore(gain)));
                 })));
             } else {
-                section.appendChild(h('div', { class: 'dq-alert dq-alert--success' }, icon('check'), h('div', { class: 'dq-alert__body' }, h('p', { text: 'Every rule that applies to this object passes.' }))));
+                section.appendChild(h('div', { class: 'dq-alert dq-alert--success' }, icon('check'), h('div', { class: 'dq-alert__body' }, h('p', { text: t('oq.allPass') }))));
             }
 
             if (errors.length) {
                 section.appendChild(h('div', { class: 'dq-alert dq-alert--danger' }, icon('alert'), h('div', { class: 'dq-alert__body' },
-                    h('strong', { text: plural(errors.length, 'rule') + ' could not run' }),
-                    h('p', { text: errors.map(function (x) { return x.name; }).join(', ') + '. These are left out of the score. An administrator can find the reason in the server log.' }))));
+                    h('strong', { text: tn('oq.errorsTitle', errors.length) }),
+                    h('p', { text: t('oq.errorsText', { rules: errors.map(function (x) { return x.name; }).join(', ') }) }))));
             }
             if (passed.length) {
-                section.appendChild(h('details', { class: 'dq-advanced' }, h('summary', null, 'Passing rules (' + passed.length + ')'),
+                section.appendChild(h('details', { class: 'dq-advanced' }, h('summary', null, t('oq.passing', { n: fmtNumber(passed.length) })),
                     h('ul', { class: 'dq-plainlist' }, passed.map(function (x) { return h('li', null, icon('check', 'dq-text-good'), ' ', x.name, h('span', { class: 'dq-muted', text: x.fieldLabel ? ' · ' + x.fieldLabel : '' })); }))));
             }
             if (na.length) {
-                section.appendChild(h('details', { class: 'dq-advanced' }, h('summary', null, 'Not counted for this object (' + na.length + ')'),
-                    h('p', { class: 'dq-help', text: 'These rules don\'t apply, for example because an optional field is empty or a brick is not used. They don\'t lower the score.' }),
+                section.appendChild(h('details', { class: 'dq-advanced' }, h('summary', null, t('oq.notCounted', { n: fmtNumber(na.length) })),
+                    h('p', { class: 'dq-help', text: t('oq.notCountedHelp') }),
                     h('ul', { class: 'dq-plainlist' }, na.map(function (x) { return h('li', null, x.name, h('span', { class: 'dq-muted', text: x.fieldLabel ? ' · ' + x.fieldLabel : '' })); }))));
             }
             return section;
@@ -2263,14 +2288,14 @@
         clear(root);
         var main = h('main', { id: 'dq-main', class: 'dq-page dq-page--object', tabindex: '-1' });
         root.appendChild(main);
-        var btn = h('button', { type: 'button', class: 'dq-btn dq-btn--primary' }, icon('refresh'), 'Check again');
+        var btn = h('button', { type: 'button', class: 'dq-btn dq-btn--primary' }, icon('refresh'), t('om.checkAgain'));
         var content = h('div');
-        var title = h('h1', { tabindex: '-1', text: 'Data quality' });
-        append(main, [h('div', { class: 'dq-pagehead' }, h('div', { class: 'dq-pagehead__text' }, title, h('p', { class: 'dq-muted', text: 'Shows the data as last saved. Save the object, then check again to see your changes.' })), h('div', { class: 'dq-pagehead__actions' }, btn)), content]);
+        var title = h('h1', { tabindex: '-1', text: t('om.title') });
+        append(main, [h('div', { class: 'dq-pagehead' }, h('div', { class: 'dq-pagehead__text' }, title, h('p', { class: 'dq-muted', text: t('om.intro') })), h('div', { class: 'dq-pagehead__actions' }, btn)), content]);
 
         function load(method) {
             clear(content);
-            content.appendChild(loading('Checking the object…'));
+            content.appendChild(loading(t('drawer.checking')));
             return api(method, '/objects/' + BOOT.objectId + (method === 'POST' ? '/recalculate' : '/quality')).then(function (r) {
                 clear(content);
                 append(content, objectQualityView(r, {}));
@@ -2297,27 +2322,27 @@
             var r = res[1];
             var names = {};
             profiles.forEach(function (p) { names[p.id] = p.name; });
-            var sel = select([{ value: '', label: 'All profiles' }].concat(profiles.map(function (p) { return { value: p.id, label: p.name }; })), profileId, { 'aria-label': 'Profile' });
+            var sel = select([{ value: '', label: t('history.allProfiles') }].concat(profiles.map(function (p) { return { value: p.id, label: p.name }; })), profileId, { 'aria-label': t('picker.label') });
             sel.addEventListener('change', function () { go('/history', { profile: sel.value }); });
             var pages = Math.max(1, Math.ceil(r.total / 50));
-            var ACTIONS = { create: ['Added', 'good'], update: ['Changed', 'neutral'], delete: ['Deleted', 'bad'], reorder: ['Reordered', 'neutral'], import: ['Imported', 'neutral'] };
+            var ACTIONS = { create: [t('history.added'), 'good'], update: [t('history.changed'), 'neutral'], delete: [t('history.deleted'), 'bad'], reorder: [t('history.reordered'), 'neutral'], import: [t('history.imported'), 'neutral'] };
             var body = r.items.length ? h('div', { class: 'dq-card dq-card--flush' },
                 h('div', { class: 'dq-tablewrap' }, h('table', { class: 'dq-table' },
-                    h('thead', null, h('tr', null, h('th', { scope: 'col', text: 'When' }), h('th', { scope: 'col', text: 'Who' }), h('th', { scope: 'col', text: 'Change' }), h('th', { scope: 'col', text: 'Profile' }))),
+                    h('thead', null, h('tr', null, h('th', { scope: 'col', text: t('history.when') }), h('th', { scope: 'col', text: t('history.who') }), h('th', { scope: 'col', text: t('history.change') }), h('th', { scope: 'col', text: t('picker.label') }))),
                     h('tbody', null, r.items.map(function (it) {
                         var a = ACTIONS[it.action] || [it.action, 'neutral'];
                         return h('tr', null,
                             h('td', { class: 'dq-nowrap', title: fmtDateTime(it.createdAt) }, fmtDate(it.createdAt)),
-                            h('td', { text: it.user || 'System' }),
+                            h('td', { text: it.user || t('history.system') }),
                             h('td', null, h('span', { class: 'dq-badge dq-badge--' + a[1], text: a[0] }), ' ', it.summary),
-                            h('td', null, it.profileId && names[it.profileId] ? h('a', { href: '#/profiles/' + it.profileId, class: 'dq-link', text: names[it.profileId] }) : h('span', { class: 'dq-muted', text: it.profileId ? 'Deleted profile' : '–' })));
+                            h('td', null, it.profileId && names[it.profileId] ? h('a', { href: '#/profiles/' + it.profileId, class: 'dq-link', text: names[it.profileId] }) : h('span', { class: 'dq-muted', text: it.profileId ? t('history.deletedProfile') : '–' })));
                     })))),
-                h('nav', { class: 'dq-pager', 'aria-label': 'Pages' },
-                    h('button', { type: 'button', class: 'dq-btn dq-btn--sm', disabled: page <= 1, onclick: function () { go('/history', { profile: profileId, page: page - 1 }); } }, icon('back'), 'Previous'),
-                    h('span', { class: 'dq-pager__info', text: 'Page ' + page + ' of ' + pages }),
-                    h('button', { type: 'button', class: 'dq-btn dq-btn--sm', disabled: page >= pages, onclick: function () { go('/history', { profile: profileId, page: page + 1 }); } }, 'Next', icon('chevron'))))
-                : emptyState({ compact: true, icon: 'history', title: 'No changes yet', text: 'Every change to profiles and rules is listed here with who made it.' });
-            return [pageHead('Change history', 'Who changed which profile or rule, and when.', h('div', { class: 'dq-picker' }, h('span', { class: 'dq-picker__label', 'aria-hidden': 'true', text: 'Show' }), sel)), body];
+                h('nav', { class: 'dq-pager', 'aria-label': t('pager.pages') },
+                    h('button', { type: 'button', class: 'dq-btn dq-btn--sm', disabled: page <= 1, onclick: function () { go('/history', { profile: profileId, page: page - 1 }); } }, icon('back'), t('pager.previous')),
+                    h('span', { class: 'dq-pager__info', text: t('pager.info', { page: fmtNumber(page), pages: fmtNumber(pages) }) }),
+                    h('button', { type: 'button', class: 'dq-btn dq-btn--sm', disabled: page >= pages, onclick: function () { go('/history', { profile: profileId, page: page + 1 }); } }, t('pager.next'), icon('chevron'))))
+                : emptyState({ compact: true, icon: 'history', title: t('history.emptyTitle'), text: t('history.emptyText') });
+            return [pageHead(t('nav.history'), t('history.intro'), h('div', { class: 'dq-picker' }, h('span', { class: 'dq-picker__label', 'aria-hidden': 'true', text: t('history.show') }), sel)), body];
         });
     }
 
@@ -2325,8 +2350,8 @@
 
     function pageTransfer() {
         return loadProfiles().then(function (profiles) {
-            var boxes = profiles.map(function (p) { return checkbox(h('span', null, p.name, h('span', { class: 'dq-muted', text: ' · ' + (p.className || p.classId) + ' · ' + plural(p.ruleCount, 'rule') })), true, { value: p.id }); });
-            var dl = h('a', { class: 'dq-btn', download: '' }, icon('download'), 'Download configuration');
+            var boxes = profiles.map(function (p) { return checkbox(h('span', null, p.name, h('span', { class: 'dq-muted', text: ' · ' + (p.className || p.classId) + ' · ' + tn('n.rules', p.ruleCount) })), true, { value: p.id }); });
+            var dl = h('a', { class: 'dq-btn', download: '' }, icon('download'), t('transfer.download'));
             var syncDl = function () {
                 var ids = boxes.filter(function (b) { return b.input.checked; }).map(function (b) { return b.input.value; });
                 dl.href = url('/api/config/export', ids.length === boxes.length ? {} : { profiles: ids.join(',') });
@@ -2337,19 +2362,19 @@
             dl.addEventListener('click', function (e) { if (dl.getAttribute('aria-disabled') === 'true') { e.preventDefault(); } });
             syncDl();
 
-            var exportCard = card('Export', [
-                h('p', { class: 'dq-help', text: 'Download profiles and rules as a JSON file, for example to move them from staging to production or keep them in version control. Scores are not included.' }),
-                profiles.length ? h('fieldset', { class: 'dq-fieldset' }, h('legend', { class: 'dq-label', text: 'Profiles to export' }), h('div', { class: 'dq-checklist' }, boxes)) : h('p', { class: 'dq-muted', text: 'There are no profiles to export yet.' }),
+            var exportCard = card(t('transfer.export'), [
+                h('p', { class: 'dq-help', text: t('transfer.exportHelp') }),
+                profiles.length ? h('fieldset', { class: 'dq-fieldset' }, h('legend', { class: 'dq-label', text: t('transfer.toExport') }), h('div', { class: 'dq-checklist' }, boxes)) : h('p', { class: 'dq-muted', text: t('transfer.nothingToExport') }),
                 profiles.length ? h('div', { class: 'dq-inline-actions' }, dl) : null]);
 
             var importCard;
             if (!CAN_MANAGE) {
-                importCard = card('Import', h('p', { class: 'dq-muted', text: 'Only users with the "Data Quality: manage rules" permission can import configuration.' }));
+                importCard = card(t('transfer.import'), h('p', { class: 'dq-muted', text: t('transfer.importNoAccess') }));
             } else {
                 var fileInput = h('input', { type: 'file', accept: '.json,application/json', class: 'dq-file' });
-                var fileRow = field({ name: 'file', label: 'Configuration file', help: 'A JSON file exported from Data Quality, in this system or another one.' }, fileInput);
+                var fileRow = field({ name: 'file', label: t('transfer.file'), help: t('transfer.fileHelp') }, fileInput);
                 var preview = h('div');
-                var go2 = h('button', { type: 'button', class: 'dq-btn dq-btn--primary', disabled: true }, icon('upload'), 'Import');
+                var go2 = h('button', { type: 'button', class: 'dq-btn dq-btn--primary', disabled: true }, icon('upload'), t('transfer.import'));
                 var payload = null;
                 fileInput.addEventListener('change', function () {
                     payload = null;
@@ -2358,28 +2383,31 @@
                     fileRow.setError('');
                     var file = fileInput.files && fileInput.files[0];
                     if (!file) { return; }
-                    if (file.size > 5 * 1024 * 1024) { fileRow.setError('The file is too large (5 MB at most).'); return; }
+                    if (file.size > 5 * 1024 * 1024) { fileRow.setError(t('transfer.tooLarge')); return; }
                     var reader = new FileReader();
                     reader.onload = function () {
                         try {
                             payload = JSON.parse(String(reader.result));
                         } catch (e) {
-                            fileRow.setError('This file is not valid JSON. Export it again from the source system.');
+                            fileRow.setError(t('transfer.notJson'));
                             return;
                         }
                         if (!payload || payload.format !== 'catlyn-data-quality/1' || !Array.isArray(payload.profiles)) {
                             payload = null;
-                            fileRow.setError('This file is not a Data Quality export. Export it again from the source system.');
+                            fileRow.setError(t('transfer.notExport'));
                             return;
                         }
                         var existing = {};
                         profiles.forEach(function (p) { existing[(p.className || '') + '|' + p.name.toLowerCase()] = true; });
                         preview.appendChild(h('div', { class: 'dq-preview' },
-                            h('p', null, h('strong', { text: plural(payload.profiles.length, 'profile') }), ' in this file' + (payload.exportedAt ? ', exported ' + new Date(payload.exportedAt).toLocaleString() : '') + ':'),
+                            h('p', null, I18N.rich(payload.exportedAt ? 'transfer.inFileExported' : 'transfer.inFile', {
+                                profiles: h('strong', { text: tn('n.profiles', payload.profiles.length) }),
+                                when: payload.exportedAt ? new Date(payload.exportedAt).toLocaleString(LOCALE) : ''
+                            })),
                             h('ul', { class: 'dq-plainlist' }, payload.profiles.map(function (p) {
                                 var replaces = existing[(p.className || '') + '|' + String(p.name || '').toLowerCase()];
-                                return h('li', null, h('strong', { text: p.name || 'Unnamed' }), h('span', { class: 'dq-muted', text: ' · ' + (p.className || p.classId) + ' · ' + plural((p.rules || []).length, 'rule') }), ' ',
-                                    replaces ? h('span', { class: 'dq-badge dq-badge--warn', text: 'Replaces existing rules' }) : h('span', { class: 'dq-badge dq-badge--good', text: 'New' }));
+                                return h('li', null, h('strong', { text: p.name || t('transfer.unnamed') }), h('span', { class: 'dq-muted', text: ' · ' + (p.className || p.classId) + ' · ' + tn('n.rules', (p.rules || []).length) }), ' ',
+                                    replaces ? h('span', { class: 'dq-badge dq-badge--warn', text: t('transfer.replaces') }) : h('span', { class: 'dq-badge dq-badge--good', text: t('transfer.new') }));
                             }))));
                         go2.disabled = false;
                     };
@@ -2387,22 +2415,22 @@
                 });
                 go2.addEventListener('click', function () {
                     if (!payload) { return; }
-                    confirmAction({ title: 'Import configuration?', text: 'Profiles with the same name and class are updated and their rules replaced by the rules in the file. Other profiles are added. Scores are marked outdated.', confirmLabel: 'Import' }).then(function (ok) {
+                    confirmAction({ title: t('transfer.confirmTitle'), text: t('transfer.confirmText'), confirmLabel: t('transfer.import') }).then(function (ok) {
                         if (!ok) { return; }
                         withBusy(go2, api('POST', '/config/import', payload)).then(function (r) {
-                            toast('Imported: ' + r.created + ' new, ' + r.updated + ' updated.');
+                            toast(t('transfer.imported', { created: fmtNumber(r.created), updated: fmtNumber(r.updated) }));
                             go('/profiles');
                         }, function (e) {
                             var msgs = e.errors ? Object.keys(e.errors).map(function (k) { return e.errors[k]; }) : [e.message];
                             clear(preview);
                             preview.appendChild(h('div', { class: 'dq-alert dq-alert--danger', role: 'alert' }, icon('alert'), h('div', { class: 'dq-alert__body' },
-                                h('strong', { text: 'Nothing was imported' }), h('ul', null, msgs.map(function (m) { return h('li', { text: m }); })))));
+                                h('strong', { text: t('transfer.nothingImported') }), h('ul', null, msgs.map(function (m) { return h('li', { text: m }); })))));
                         });
                     });
                 });
-                importCard = card('Import', [fileRow, preview, h('div', { class: 'dq-inline-actions' }, go2)]);
+                importCard = card(t('transfer.import'), [fileRow, preview, h('div', { class: 'dq-inline-actions' }, go2)]);
             }
-            return [pageHead('Import & export', 'Move profiles and rules between systems.'), h('div', { class: 'dq-grid dq-grid--2' }, exportCard, importCard)];
+            return [pageHead(t('nav.transfer'), t('transfer.intro')), h('div', { class: 'dq-grid dq-grid--2' }, exportCard, importCard)];
         });
     }
 

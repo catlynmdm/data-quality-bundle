@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Catlyn\DataQualityBundle\Rule;
 
+use Catlyn\DataQualityBundle\I18n\Texts;
+
 /**
  * Describes one rule option so the UI can render the form without custom JS.
  */
@@ -83,18 +85,19 @@ final class OptionField implements \JsonSerializable
         return $this;
     }
 
+    /** Label, help and choice labels are translated here; placeholders are example values and stay as they are. */
     public function jsonSerialize(): array
     {
         return [
             'name' => $this->name,
-            'label' => $this->label,
+            'label' => Texts::t($this->label),
             'type' => $this->type,
             'required' => $this->required,
             'advanced' => $this->advanced,
             'default' => $this->default,
-            'help' => $this->help,
+            'help' => $this->help !== null ? Texts::t($this->help) : null,
             'placeholder' => $this->placeholder,
-            'choices' => array_map(static fn ($k, $v) => ['value' => (string) $k, 'label' => $v], array_keys($this->choices), $this->choices),
+            'choices' => array_map(static fn ($k, $v) => ['value' => (string) $k, 'label' => Texts::t((string) $v)], array_keys($this->choices), $this->choices),
             'showIf' => $this->showIf ?: null,
         ];
     }

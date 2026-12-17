@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Catlyn\DataQualityBundle\Security;
 
 use Catlyn\Bundle\AdminBundle\Security\CsrfProtectionHandler;
+use Catlyn\DataQualityBundle\I18n\Texts;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
@@ -51,7 +52,7 @@ final class CsrfGuard
         $expected = $request->hasSession() ? $request->getSession()->get(self::SESSION_KEY) : null;
         $given = (string) $request->headers->get(self::HEADER, '');
         if (!is_string($expected) || $expected === '' || !hash_equals($expected, $given)) {
-            throw new AccessDeniedHttpException('Your session expired. Reload the page and try again.');
+            throw new AccessDeniedHttpException(Texts::t('Your session expired. Reload the page and try again.'));
         }
     }
 }
